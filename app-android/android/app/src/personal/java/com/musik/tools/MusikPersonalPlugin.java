@@ -58,7 +58,6 @@ public class MusikPersonalPlugin extends Plugin {
     private final ExecutorService worker = Executors.newFixedThreadPool(2);
     private final Object initLock = new Object();
     private boolean ytReady = false;
-    private final Set<String> running = new HashSet<>();
 
     @Override
     public void load() {
@@ -344,8 +343,8 @@ public class MusikPersonalPlugin extends Plugin {
 
     private void autoUpdateIfDue() {
         if (!prefs().getBoolean(PREF_YT_AUTO, true)) return;
-        synchronized (running) {
-            if (!running.isEmpty()) return; // never swap yt-dlp under a running download
+        synchronized (queue) {
+            if (runnerActive) return; // never swap yt-dlp under a running download
         }
         if (System.currentTimeMillis() - prefs().getLong(PREF_YT_LAST, 0) < AUTO_UPDATE_EVERY_MS) return;
         updateYoutubeDl("auto", AUTO_UPDATE_RETRY_MS);
@@ -415,19 +414,8 @@ public class MusikPersonalPlugin extends Plugin {
         final int offset = Math.max(0, Math.min(SEARCH_MAX_OFFSET, call.getInt("offset", 0)));
         worker.execute(() -> {
             try {
-                ensureYoutubeDl();
-                // YouTube results page sorted by upload date (yt-dlp has no ytsearchdate any more).
-                // --playlist-items bounds each request to one page.
-                String q = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
-                YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/results?search_query=" + q + "&sp=CAISAhAB");
-                req.addOption("--flat-playlist");
-                req.addOption("--playlist-items", (offset + 1) + "-" + (offset + SEARCH_RESULTS));
-                req.addOption("--dump-json");
-                req.addOption("--no-warnings");
-                req.addOption("--ignore-config");
-                YoutubeDLResponse resp = runYoutubeDl(req, "search-" + System.nanoTime(), null);
+                String out = searchOutput(query, offset);
                 JSObject r = new JSObject();
-                String out = resp.getOut();
                 r.put("results", parseSearch(out));
                 r.put("hasMore", countEntries(out) >= SEARCH_RESULTS && offset + SEARCH_RESULTS < SEARCH_MAX_OFFSET);
                 call.resolve(r);
@@ -436,6 +424,21 @@ public class MusikPersonalPlugin extends Plugin {
                 call.reject("Pencarian gagal.", classify(String.valueOf(e.getMessage())));
             }
         });
+    }
+
+    /** yt-dlp output (JSON lines) of one page of the YouTube search, newest uploads first. */
+    private String searchOutput(String query, int offset) throws Exception {
+        ensureYoutubeDl();
+        // YouTube results page sorted by upload date (yt-dlp has no ytsearchdate any more).
+        // --playlist-items bounds each request to one page.
+        String q = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
+        YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/results?search_query=" + q + "&sp=CAISAhAB");
+        req.addOption("--flat-playlist");
+        req.addOption("--playlist-items", (offset + 1) + "-" + (offset + SEARCH_RESULTS));
+        req.addOption("--dump-json");
+        req.addOption("--no-warnings");
+        req.addOption("--ignore-config");
+        return runYoutubeDl(req, "search-" + System.nanoTime(), null).getOut();
     }
 
     static String cleanQuery(String input) {
@@ -480,115 +483,337 @@ public class MusikPersonalPlugin extends Plugin {
         return results;
     }
 
+    /** Failure with a code the web app turns into a message (same codes as classify). */
+    private static final class CodedException extends Exception {
+        final String code;
+
+        CodedException(String code) {
+            super(code);
+            this.code = code;
+        }
+    }
+
+    /** Download and convert one video into the app cache and the chosen folder. */
+    private JSObject downloadVideo(String videoId, String wantedTitle, java.util.function.Consumer<String> stage)
+        throws Exception {
+        ensureYoutubeDl();
+        File dir = new File(getContext().getCacheDir(), "ytdl/" + videoId);
+        deleteRecursively(dir);
+        if (!dir.mkdirs()) throw new IllegalStateException("cache");
+
+        YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
+        req.addOption("--ignore-config");
+        req.addOption("--no-playlist");
+        req.addOption("--no-warnings");
+        req.addOption("--newline");
+        req.addOption("--restrict-filenames");
+        req.addOption("--no-mtime");
+        req.addOption("-f", "ba");
+        req.addOption("-x");
+        req.addOption("--audio-format", "mp3");
+        req.addOption("--audio-quality", "2");
+        req.addOption("--match-filters", "duration<=" + MAX_DURATION_SEC);
+        req.addOption("--max-filesize", "100M");
+        req.addOption("--write-info-json");
+        req.addOption("-o", new File(dir, "%(id)s.%(ext)s").getAbsolutePath());
+
+        final boolean[] converting = { false };
+        runYoutubeDl(req, videoId, (progress, eta, line) -> {
+            JSObject p = new JSObject();
+            p.put("videoId", videoId);
+            p.put("percent", Math.max(0, Math.min(100, Math.round(progress))));
+            // Once conversion started it never goes back to "download" (later yt-dlp lines
+            // such as "Deleting original file" would otherwise flip the stage).
+            if (line != null && line.contains("[ExtractAudio]")) converting[0] = true;
+            String name = converting[0] ? "convert" : "download";
+            p.put("stage", name);
+            notifyListeners("ytProgress", p);
+            stage.accept(name);
+            return kotlin.Unit.INSTANCE;
+        });
+
+        File mp3 = new File(dir, videoId + ".mp3");
+        // yt-dlp exits 0 without a file when --match-filters rejects the video.
+        if (!mp3.isFile() || mp3.length() == 0) throw new CodedException("too_long");
+        String title = videoId;
+        long duration = 0;
+        File info = new File(dir, videoId + ".info.json");
+        if (info.isFile()) {
+            try {
+                JSONObject j = new JSONObject(new String(Files.readAllBytes(info.toPath()), StandardCharsets.UTF_8));
+                title = firstNonEmpty(j.optString("title", ""), videoId);
+                duration = Math.round(j.optDouble("duration", 0));
+            } catch (Exception ignored) {
+                // keep the id as title
+            }
+        }
+        // The app sends a shortened "Song - Artist" title; keep the original as the fallback.
+        if (wantedTitle != null && !wantedTitle.trim().isEmpty()) {
+            title = wantedTitle.trim().length() > 150 ? wantedTitle.trim().substring(0, 150) : wantedTitle.trim();
+        }
+        JSObject r = new JSObject();
+        r.put("videoId", videoId);
+        r.put("path", mp3.getAbsolutePath());
+        r.put("title", title);
+        r.put("duration", duration);
+        r.put("size", mp3.length());
+        JSObject saved = copyToSaveFolder(mp3, title, videoId);
+        for (java.util.Iterator<String> it = saved.keys(); it.hasNext();) {
+            String key = it.next();
+            r.put(key, saved.get(key));
+        }
+        return r;
+    }
+
+    // ------------------------------------------------------------------ convert queue (runs here)
+    //
+    // The queue lives in this plugin, not in the web page: with the screen off the WebView is hidden
+    // and Android stops its timers and callbacks, so a queue driven from JavaScript stalled after
+    // a few videos. The page only adds items and shows the state (event "ytQueue" and ytQueueState).
+
+    private static final class QItem {
+        final String origId;
+        String videoId;
+        String title;
+        int duration;
+        String status = "waiting"; // waiting | running | done | error
+        String phase = "queued"; // queued | download | convert | done | error
+        String error = "";
+        JSObject result = null;
+        final java.util.List<String> tried = new java.util.ArrayList<>();
+
+        QItem(String id) {
+            origId = id;
+            videoId = id;
+        }
+    }
+
+    private final java.util.List<QItem> queue = new java.util.ArrayList<>();
+    private boolean runnerActive = false;
+
+    private QItem findItem(String id) {
+        for (QItem it : queue) if (it.origId.equals(id) || it.videoId.equals(id) || it.tried.contains(id)) return it;
+        return null;
+    }
+
+    private QItem firstWaiting() {
+        for (QItem it : queue) if ("waiting".equals(it.status)) return it;
+        return null;
+    }
+
+    private JSObject stateJson() {
+        synchronized (queue) {
+            JSArray arr = new JSArray();
+            for (QItem it : queue) {
+                JSObject o = new JSObject();
+                o.put("origId", it.origId);
+                o.put("videoId", it.videoId);
+                o.put("title", it.title);
+                o.put("status", it.status);
+                o.put("phase", it.phase);
+                o.put("error", it.error);
+                if (it.result != null) o.put("result", it.result);
+                arr.put(o);
+            }
+            JSObject r = new JSObject();
+            r.put("items", arr);
+            return r;
+        }
+    }
+
+    private void publish() {
+        notifyListeners("ytQueue", stateJson());
+    }
+
     @PluginMethod
-    public void ytDownload(PluginCall call) {
-        String videoId = call.getString("videoId", "");
-        final String wantedTitle = call.getString("title", "");
-        // Pause before this video starts (the queue's gap). Slept here because a web timer is
-        // delayed for minutes while the screen is off.
-        final int delayMs = Math.max(0, Math.min(30_000, call.getInt("delayMs", 0)));
-        if (!VIDEO_ID.matcher(videoId).matches()) {
+    public void ytQueueAdd(PluginCall call) {
+        String id = call.getString("videoId", "");
+        if (!VIDEO_ID.matcher(id).matches()) {
             call.reject("ID video tidak valid.", "invalid_url");
             return;
         }
-        synchronized (running) {
-            if (!running.add(videoId)) {
-                call.reject("Video ini sedang diproses.", "busy");
+        String title = call.getString("title", "");
+        title = title == null ? "" : title.trim();
+        if (title.length() > 150) title = title.substring(0, 150);
+        int duration = call.getInt("duration", 0);
+        synchronized (queue) {
+            QItem existing = findItem(id);
+            if (existing != null && !"error".equals(existing.status)) {
+                call.resolve(stateJson());
+                return;
+            }
+            if (existing != null) queue.remove(existing);
+            QItem it = new QItem(id);
+            it.title = title.isEmpty() ? id : title;
+            it.duration = duration;
+            it.tried.add(id);
+            queue.add(it);
+            if (!runnerActive) {
+                runnerActive = true;
+                ConvertService.start(getContext().getApplicationContext());
+                worker.execute(this::runQueue);
+            }
+        }
+        publish();
+        call.resolve(stateJson());
+    }
+
+    @PluginMethod
+    public void ytQueueRemove(PluginCall call) {
+        synchronized (queue) {
+            QItem it = findItem(call.getString("videoId", ""));
+            if (it != null && !"running".equals(it.status)) queue.remove(it);
+        }
+        publish();
+        call.resolve(stateJson());
+    }
+
+    @PluginMethod
+    public void ytQueueClear(PluginCall call) {
+        synchronized (queue) {
+            queue.removeIf(it -> "done".equals(it.status) || "error".equals(it.status));
+        }
+        publish();
+        call.resolve(stateJson());
+    }
+
+    @PluginMethod
+    public void ytQueueState(PluginCall call) {
+        call.resolve(stateJson());
+    }
+
+    /** One video at a time, a random 5-10 s pause between two videos while more are waiting. */
+    private void runQueue() {
+        boolean clean = false;
+        try {
+            boolean first = true;
+            for (;;) {
+                if (!first) {
+                    boolean more;
+                    synchronized (queue) {
+                        more = firstWaiting() != null;
+                    }
+                    if (more) Thread.sleep(5000 + (long) (Math.random() * 5000));
+                }
+                QItem it;
+                synchronized (queue) {
+                    it = firstWaiting();
+                    if (it == null) {
+                        runnerActive = false;
+                        clean = true;
+                        ConvertService.stop(getContext().getApplicationContext());
+                        return;
+                    }
+                    it.status = "running";
+                    it.phase = "queued";
+                }
+                first = false;
+                publish();
+                processItem(it);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (!clean) {
+                synchronized (queue) {
+                    runnerActive = false;
+                    for (QItem it : queue) {
+                        if ("running".equals(it.status)) {
+                            it.status = "error";
+                            it.phase = "error";
+                            it.error = "failed";
+                        }
+                    }
+                    ConvertService.stop(getContext().getApplicationContext());
+                }
+                publish();
+            }
+        }
+    }
+
+    private void processItem(QItem it) {
+        for (;;) {
+            String id;
+            String wanted;
+            synchronized (queue) {
+                id = it.videoId;
+                wanted = it.title.equals(it.origId) ? "" : it.title;
+            }
+            try {
+                JSObject r = downloadVideo(id, wanted, stage -> {
+                    synchronized (queue) {
+                        if (stage.equals(it.phase)) return;
+                        it.phase = stage;
+                    }
+                    publish();
+                });
+                synchronized (queue) {
+                    it.result = r;
+                    it.status = "done";
+                    it.phase = "done";
+                }
+                publish();
+                return;
+            } catch (Exception e) {
+                String detail = String.valueOf(e.getMessage());
+                String code = e instanceof CodedException ? ((CodedException) e).code : classify(detail);
+                logFailure("queue", detail);
+                // Private, removed, restricted or region-blocked: try another upload of the same song.
+                if ("unavailable".equals(code) && switchToAlternative(it)) {
+                    synchronized (queue) {
+                        it.phase = "queued";
+                    }
+                    publish();
+                    continue;
+                }
+                synchronized (queue) {
+                    it.status = "error";
+                    it.phase = "error";
+                    it.error = code;
+                }
+                publish();
                 return;
             }
         }
-        worker.execute(() -> {
-            try {
-                if (delayMs > 0) Thread.sleep(delayMs);
-                ensureYoutubeDl();
-                File dir = new File(getContext().getCacheDir(), "ytdl/" + videoId);
-                deleteRecursively(dir);
-                if (!dir.mkdirs()) throw new IllegalStateException("cache");
-
-                YoutubeDLRequest req = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
-                req.addOption("--ignore-config");
-                req.addOption("--no-playlist");
-                req.addOption("--no-warnings");
-                req.addOption("--newline");
-                req.addOption("--restrict-filenames");
-                req.addOption("--no-mtime");
-                req.addOption("-f", "ba");
-                req.addOption("-x");
-                req.addOption("--audio-format", "mp3");
-                req.addOption("--audio-quality", "2");
-                req.addOption("--match-filters", "duration<=" + MAX_DURATION_SEC);
-                req.addOption("--max-filesize", "100M");
-                req.addOption("--write-info-json");
-                req.addOption("-o", new File(dir, "%(id)s.%(ext)s").getAbsolutePath());
-
-                final boolean[] converting = { false };
-                runYoutubeDl(req, videoId, (progress, eta, line) -> {
-                    JSObject p = new JSObject();
-                    p.put("videoId", videoId);
-                    p.put("percent", Math.max(0, Math.min(100, Math.round(progress))));
-                    // Once conversion started it never goes back to "download" (later yt-dlp lines
-                    // such as "Deleting original file" would otherwise flip the stage).
-                    if (line != null && line.contains("[ExtractAudio]")) converting[0] = true;
-                    p.put("stage", converting[0] ? "convert" : "download");
-                    notifyListeners("ytProgress", p);
-                    return kotlin.Unit.INSTANCE;
-                });
-
-                File mp3 = new File(dir, videoId + ".mp3");
-                if (!mp3.isFile() || mp3.length() == 0) {
-                    // yt-dlp exits 0 without a file when --match-filters rejects the video.
-                    call.reject("Video terlalu panjang (batas 20 menit).", "too_long");
-                    return;
-                }
-                String title = videoId;
-                long duration = 0;
-                File info = new File(dir, videoId + ".info.json");
-                if (info.isFile()) {
-                    try {
-                        JSONObject j = new JSONObject(new String(Files.readAllBytes(info.toPath()), StandardCharsets.UTF_8));
-                        title = firstNonEmpty(j.optString("title", ""), videoId);
-                        duration = Math.round(j.optDouble("duration", 0));
-                    } catch (Exception ignored) {
-                        // keep the id as title
-                    }
-                }
-                // The app sends a shortened "Song - Artist" title; keep the original as the fallback.
-                if (wantedTitle != null && !wantedTitle.trim().isEmpty()) {
-                    title = wantedTitle.trim().length() > 150 ? wantedTitle.trim().substring(0, 150) : wantedTitle.trim();
-                }
-                JSObject r = new JSObject();
-                r.put("videoId", videoId);
-                r.put("path", mp3.getAbsolutePath());
-                r.put("title", title);
-                r.put("duration", duration);
-                r.put("size", mp3.length());
-                JSObject saved = copyToSaveFolder(mp3, title, videoId);
-                for (java.util.Iterator<String> it = saved.keys(); it.hasNext();) {
-                    String key = it.next();
-                    r.put(key, saved.get(key));
-                }
-                call.resolve(r);
-            } catch (Exception e) {
-                String detail = String.valueOf(e.getMessage());
-                logFailure("ytDownload", detail);
-                call.reject("Unduhan gagal.", classify(detail));
-            } finally {
-                synchronized (running) {
-                    running.remove(videoId);
-                }
-            }
-        });
     }
 
-    /** Keep the app running (foreground service + wake lock) while the convert queue works. */
-    @PluginMethod
-    public void ytKeepAlive(PluginCall call) {
-        if (Boolean.TRUE.equals(call.getBoolean("on", false))) {
-            ConvertService.start(getContext().getApplicationContext());
-        } else {
-            ConvertService.stop(getContext().getApplicationContext());
+    private static String normalizeName(String value) {
+        return value.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", "");
+    }
+
+    /**
+     * Search again with the "Song - Artist" title and switch the item to the first other upload with
+     * the same song name and about the same length (within 20%). At most two switches per item.
+     */
+    private boolean switchToAlternative(QItem it) {
+        String title;
+        int duration;
+        synchronized (queue) {
+            if (it.tried.size() >= 3 || it.title.equals(it.origId)) return false;
+            title = it.title;
+            duration = it.duration;
         }
-        call.resolve();
+        String song = normalizeName(title.split(" - ")[0]);
+        if (song.isEmpty()) return false;
+        try {
+            JSArray results = parseSearch(searchOutput(title, 0));
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject r = results.getJSONObject(i);
+                String id = r.getString("videoId");
+                if (!normalizeName(r.optString("title", "")).contains(song)) continue;
+                long length = r.optLong("duration", 0);
+                if (duration > 0 && Math.abs(length - duration) > duration * 0.2) continue;
+                synchronized (queue) {
+                    if (findItem(id) != null) continue;
+                    it.tried.add(id);
+                    it.videoId = id;
+                }
+                return true;
+            }
+        } catch (Exception e) {
+            logFailure("alternative", String.valueOf(e.getMessage()));
+        }
+        return false;
     }
 
     @PluginMethod

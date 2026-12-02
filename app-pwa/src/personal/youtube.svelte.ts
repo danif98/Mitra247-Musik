@@ -15,7 +15,7 @@ import { idp } from './strings';
 import type { Player } from '../player.svelte';
 import type { ServerSettings } from './server.svelte';
 import { native, nativeErrorCode, nativeFileUrl, readNativeFile } from '../native';
-import { nativeP } from './native-personal';
+import { nativeP, type NativeDownload, type NativeQueueState } from './native-personal';
 import { saveFolder } from './save-folder.svelte';
 
 export type Phase = 'idle' | 'queued' | 'download' | 'convert' | 'saving' | 'done' | 'error';
@@ -84,6 +84,8 @@ function isUnavailable(err: unknown): boolean {
 function normalizeName(value: string): string {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 }
+
+const noop = (): void => undefined;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -238,7 +240,8 @@ export class YoutubeFlow {
       saveFailed: false,
       duration: length,
     });
-    void this.pump(server, player);
+    if (native) void this.nativeAdd(videoId, player);
+    else void this.pump(server, player);
   }
 
   /** Manual URL: validate it and put it in the queue. */
@@ -261,41 +264,36 @@ export class YoutubeFlow {
   /** Remove a waiting or finished item (a running one cannot be removed). */
   remove(videoId: string): void {
     const item = this.itemFor(videoId);
-    if (item && item.status !== 'running') this.queue = this.queue.filter((q) => q !== item);
+    if (item && item.status !== 'running') {
+      this.queue = this.queue.filter((q) => q !== item);
+      if (native) void nativeP?.ytQueueRemove({ videoId: item.tried[0] ?? videoId }).catch(noop);
+    }
   }
 
   clearFinished(): void {
     this.queue = this.queue.filter((q) => q.status === 'waiting' || q.status === 'running');
+    if (native) void nativeP?.ytQueueClear().catch(noop);
   }
 
   /** One video at a time; after each one a random 5-10 s pause while more are waiting. */
   private async pump(server: ServerSettings, player: Player): Promise<void> {
     if (this.pumping) return;
     this.pumping = true;
-    // Phone: keep the app awake (foreground service) while the queue works, also with screen off.
-    if (native) void nativeP?.ytKeepAlive({ on: true }).catch(() => undefined);
     try {
       let first = true;
       for (;;) {
         const next = this.queue.find((q) => q.status === 'waiting');
         if (!next) break;
-        // Phone: the pause runs in the app's worker thread (see `delayMs` of ytDownload). A web timer
-        // is delayed for minutes while the screen is off, even with the foreground service.
-        let delayMs = 0;
-        if (!first) {
-          if (native) delayMs = this.gap();
-          else await this.countdown(this.gap());
-        }
+        if (!first) await this.countdown(this.gap());
         // The item may have been removed during the pause.
         if (!this.queue.includes(next)) continue;
         first = false;
         next.status = 'running';
-        await this.run(next, server, player, delayMs);
+        await this.run(next, server, player);
       }
     } finally {
       this.pumping = false;
       this.waitSec = 0;
-      if (native) void nativeP?.ytKeepAlive({ on: false }).catch(() => undefined);
     }
   }
 
@@ -319,16 +317,11 @@ export class YoutubeFlow {
     this.waitSec = 0;
   }
 
-  private async run(
-    item: QueueItem,
-    server: ServerSettings,
-    player: Player,
-    delayMs = 0,
-  ): Promise<void> {
+  /** Server mode (browser): one video through a server job. The phone uses the native queue. */
+  private async run(item: QueueItem, server: ServerSettings, player: Player): Promise<void> {
     item.phase = 'queued';
     try {
-      if (native) await this.runNative(item, nativeP!, player, delayMs);
-      else await this.runServer(item, server, player);
+      await this.runServer(item, server, player);
       item.status = 'done';
       item.phase = 'done';
     } catch (err) {
@@ -393,28 +386,101 @@ export class YoutubeFlow {
     await this.store(item, blob, player);
   }
 
-  /** On the phone: yt-dlp runs inside the app, so no server (and no server IP block) is involved. */
-  private async runNative(
-    item: QueueItem,
-    plugin: NonNullable<typeof nativeP>,
-    player: Player,
-    delayMs = 0,
-  ): Promise<void> {
-    const videoId = item.videoId;
-    const progress = await plugin.addListener('ytProgress', (e) => {
-      if (e.videoId !== videoId) return;
-      item.phase = e.stage === 'convert' ? 'convert' : 'download';
+  // ---------- phone: the queue runs inside the app ----------
+  //
+  // With the screen off the WebView is hidden and Android stops its timers and callbacks, so a
+  // queue driven from here stalled after a few videos. The Android plugin runs the queue (one video
+  // at a time, 5-10 s pause); this class adds items and mirrors the state it reports. Saving a
+  // copy in the Library needs the page, so that part waits until the page is visible again.
+
+  private nativeSynced = false;
+  /** Videos whose finished file is being (or has been) handled here. */
+  private readonly finalizing = new Set<string>(); // eslint-disable-line svelte/prefer-svelte-reactivity
+
+  private startNativeSync(player: Player): void {
+    if (this.nativeSynced || !nativeP) return;
+    this.nativeSynced = true;
+    const plugin = nativeP;
+    void plugin.addListener('ytQueue', (s) => this.applyNative(s, player));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      void plugin
+        .ytQueueState()
+        .then((s) => this.applyNative(s, player))
+        .catch(noop);
     });
+  }
+
+  private async nativeAdd(videoId: string, player: Player): Promise<void> {
+    const item = this.queue.find((q) => q.tried[0] === videoId);
+    if (!item || !nativeP) return;
+    this.startNativeSync(player);
     try {
-      // Shows "waiting" during the pause that the plugin sleeps before it starts.
-      item.phase = delayMs > 0 ? 'queued' : 'download';
-      const done = await plugin.ytDownload({
-        videoId,
-        ...(delayMs > 0 ? { delayMs } : {}),
-        ...(item.title !== videoId ? { title: item.title } : {}),
-      });
-      if (item.title === videoId) item.title = simplifyTitle(done.title);
-      item.phase = 'saving';
+      this.finalizing.delete(videoId);
+      this.applyNative(
+        await nativeP.ytQueueAdd({
+          videoId,
+          title: item.title,
+          ...(item.duration > 0 ? { duration: item.duration } : {}),
+        }),
+        player,
+      );
+    } catch (err) {
+      item.error = describeNativeError(err);
+      item.status = 'error';
+      item.phase = 'error';
+    }
+  }
+
+  /** Copy the state reported by the plugin into the queue shown on screen. */
+  private applyNative(state: NativeQueueState, player: Player): void {
+    const texts = idp.youtube.errors as ErrorTexts;
+    for (const n of state.items) {
+      if (this.finalizing.has(n.origId)) continue;
+      let item = this.queue.find((q) => q.tried[0] === n.origId);
+      if (!item) {
+        // Known to the plugin only (the page was reloaded): show it too.
+        this.queue.push({
+          tried: [n.origId],
+          videoId: n.videoId,
+          title: n.title,
+          status: 'waiting',
+          phase: 'queued',
+          error: '',
+          song: null,
+          savedUri: '',
+          savedName: '',
+          savedFolder: '',
+          saveFailed: false,
+          duration: 0,
+        });
+        item = this.queue[this.queue.length - 1]!;
+      }
+      item.videoId = n.videoId;
+      if (!item.tried.includes(n.videoId)) item.tried.push(n.videoId);
+      if (n.status === 'waiting') {
+        item.status = 'waiting';
+        item.phase = 'queued';
+      } else if (n.status === 'running') {
+        item.status = 'running';
+        item.phase = n.phase === 'download' || n.phase === 'convert' ? n.phase : 'queued';
+      } else if (n.status === 'error') {
+        item.status = 'error';
+        item.phase = 'error';
+        item.error = texts[n.error] ?? texts['failed']!;
+      } else if (n.result) {
+        this.finalizing.add(n.origId);
+        void this.finishNative(item, n.result, player);
+      }
+    }
+  }
+
+  /** A file is ready: remember where it was saved and, when wanted, add it to the Library. */
+  private async finishNative(item: QueueItem, done: NativeDownload, player: Player): Promise<void> {
+    item.status = 'running';
+    item.phase = 'saving';
+    try {
+      if (item.title === item.tried[0]) item.title = simplifyTitle(done.title);
       item.saveFailed = done.saveError === true;
       if (done.savedUri) {
         item.savedUri = done.savedUri;
@@ -424,18 +490,23 @@ export class YoutubeFlow {
       }
       // The Library copy is kept when asked for, and always when nothing was saved in the folder.
       if (saveFolder.keepInLibrary || !done.savedUri) {
-        try {
-          const res = await fetch(nativeFileUrl(done.path));
-          if (!res.ok) throw new ApiError('server', 'read failed');
-          await this.store(item, await res.blob(), player);
-        } finally {
-          void plugin.ytCleanup({ videoId });
-        }
-      } else {
-        void plugin.ytCleanup({ videoId });
+        const res = await fetch(nativeFileUrl(done.path));
+        if (!res.ok) throw new ApiError('server', 'read failed');
+        await this.store(item, await res.blob(), player);
       }
+      item.status = 'done';
+      item.phase = 'done';
+    } catch (err) {
+      item.error =
+        err instanceof SaveError
+          ? idp.youtube.errors.save
+          : err instanceof ApiError
+            ? describeError(err)
+            : describeNativeError(err);
+      item.status = 'error';
+      item.phase = 'error';
     } finally {
-      void progress.remove();
+      void nativeP?.ytCleanup({ videoId: done.videoId }).catch(noop);
     }
   }
 

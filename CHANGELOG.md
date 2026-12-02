@@ -2,6 +2,10 @@
 
 Satu pengguna, tanpa rilis publik; versi dipakai untuk tag repo deploy (`v<versi>`) dan rollback.
 
+## 0.6.5 (2026-12-02)
+
+- **Antrean YouTube dijalankan di plugin Android, bukan di halaman web** (`ytQueueAdd`, `ytQueueState`, event `ytQueue` di `MusikPersonalPlugin.java`). Uji 0.6.4 di HP: saat layar mati WebView ikut tersembunyi, timer dan balasan jembatan tidak sampai ke JavaScript (timer 2 detik tidak jalan dalam 15 detik), jadi antrean yang digerakkan JS berhenti setelah beberapa video. Plugin kini memproses satu video, jeda acak 5-10 detik, dan mengganti video yang tidak bisa diunduh dengan upload lain; halaman hanya menambah item dan menampilkan status. Salinan ke Library (bila diminta) dibuat saat halaman terlihat lagi. `ytDownload` dan `ytKeepAlive` dihapus; `ConvertService` dinyalakan dan dimatikan oleh antrean.
+
 ## 0.6.4 (2026-12-02)
 
 - **Jeda antar video di antrean YouTube dijalankan di sisi Android** (`delayMs` pada `ytDownload`, tidur di thread kerja plugin). Uji 0.6.3 di HP menunjukkan timer web tertunda menit-an saat layar mati meski foreground service aktif (jeda 5-10 detik jadi sekitar 7 menit). Hitung mundur web hanya dipakai untuk mode server.
