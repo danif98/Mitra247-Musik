@@ -34,7 +34,7 @@
   }
 
   function convert(r: FoundVideo) {
-    flow.enqueue(r.videoId, r.label, server, player);
+    flow.enqueue(r.videoId, r.label, server, player, r.duration);
   }
 
   async function playItem(item: QueueItem) {

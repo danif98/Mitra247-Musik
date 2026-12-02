@@ -576,6 +576,17 @@ public class MusikPersonalPlugin extends Plugin {
         });
     }
 
+    /** Keep the app running (foreground service + wake lock) while the convert queue works. */
+    @PluginMethod
+    public void ytKeepAlive(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("on", false))) {
+            ConvertService.start(getContext().getApplicationContext());
+        } else {
+            ConvertService.stop(getContext().getApplicationContext());
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void ytCancel(PluginCall call) {
         String videoId = call.getString("videoId", "");
@@ -600,8 +611,24 @@ public class MusikPersonalPlugin extends Plugin {
     /** Error code (same names as the server jobs) from yt-dlp's message; never the message itself. */
     static String classify(String detail) {
         String d = detail.toLowerCase();
-        if (d.contains("sign in to confirm") || d.contains("not a bot") || d.contains("http error 429")) return "blocked";
-        if (d.contains("private video") || d.contains("unavailable") || d.contains("members-only") || d.contains("age")) return "unavailable";
+        if (d.contains("sign in to confirm") || d.contains("not a bot") || d.contains("http error 429") || d.contains("too many requests")) return "blocked";
+        // Specific phrases only: a bare "age" also matched "webpage", "message", "image" and hid
+        // real failures (and skipped the yt-dlp update retry) behind "video unavailable".
+        if (
+            d.contains("private video") ||
+            d.contains("video unavailable") ||
+            d.contains("video is unavailable") ||
+            d.contains("video is not available") ||
+            d.contains("members-only") ||
+            d.contains("age-restricted") ||
+            d.contains("confirm your age") ||
+            d.contains("has been removed") ||
+            d.contains("not available in your country") ||
+            d.contains("blocked it in your country") ||
+            d.contains("copyright") ||
+            d.contains("live event") ||
+            d.contains("premieres in")
+        ) return "unavailable";
         if (d.contains("unable to resolve host") || d.contains("network is unreachable") || d.contains("timed out")) return "network";
         return "failed";
     }

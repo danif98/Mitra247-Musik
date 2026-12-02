@@ -2,6 +2,12 @@
 
 Satu pengguna, tanpa rilis publik; versi dipakai untuk tag repo deploy (`v<versi>`) dan rollback.
 
+## 0.6.3 (2026-12-02)
+
+- **Antrean YouTube tetap jalan saat layar mati** (edisi pribadi): `ConvertService` (foreground service tipe dataSync + wake lock parsial) menyala selama antrean bekerja; sebelumnya Android membekukan aplikasi dan hanya satu video yang selesai. Jeda 5-10 detik antar video kini memakai satu timer saat layar mati (timer 1 detik berantai diperlambat browser menjadi sekitar satu tick per menit).
+- **Video yang tidak bisa diunduh diganti otomatis**: bila video privat, dihapus, dibatasi, atau diblokir wilayah, aplikasi mencari upload lain dengan judul "Lagu - Artis" (nama lagu cocok, durasi selisih paling banyak 20%), maksimal dua kali per item.
+- **Klasifikasi error diperketat** (`classify` di `MusikPersonalPlugin.java`, `classifyFailure` di `server/src/jobs.ts`): kata "age" sebelumnya cocok dengan "webpage", "message", "image" sehingga kegagalan biasa tampil sebagai "tidak bisa diunduh" dan pembaruan otomatis yt-dlp dilewati.
+
 ## 0.6.2 (2026-11-27)
 
 - **Antrean**: kolom cari di atas daftar (mulai 6 lagu; kata-kata harus cocok dengan judul, nama berkas, atau artis; nomor posisi tetap; Enter memutar hasil pertama). Tinggi daftar kini dihitung dari ruang di atas bar navigasi (minimal 300 px) dan gulir berlanjut ke halaman di ujung daftar, sehingga lagu terakhir tidak tertutup bar (`fitQueue` di `PlayerScreen.svelte`; tes `e2e/queuefit.mjs`).

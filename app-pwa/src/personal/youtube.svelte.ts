@@ -68,6 +68,21 @@ export interface QueueItem {
   savedFolder: string;
   saveFailed: boolean;
   duration: number;
+  /** Video ids already tried for this item (the original and any alternative uploads). */
+  tried: string[];
+}
+
+/** True when the failure means this particular video cannot be downloaded (not a network or bot problem). */
+function isUnavailable(err: unknown): boolean {
+  if (err instanceof ApiError)
+    return err.code === 'job_failed' && err.details.jobError === 'unavailable';
+  if (err instanceof SaveError) return false;
+  return nativeErrorCode(err) === 'unavailable';
+}
+
+/** Lowercase letters and digits only, for comparing song names. */
+function normalizeName(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -107,7 +122,8 @@ export class YoutubeFlow {
   }
 
   itemFor(videoId: string): QueueItem | undefined {
-    return this.queue.find((q) => q.videoId === videoId);
+    // An item that switched to another upload still answers to the id it was added with.
+    return this.queue.find((q) => q.videoId === videoId || q.tried.includes(videoId));
   }
 
   // ---------- search ----------
@@ -198,11 +214,18 @@ export class YoutubeFlow {
   // ---------- queue ----------
 
   /** Add one video to the convert queue and start the queue if it is idle. */
-  enqueue(videoId: string, title: string, server: ServerSettings, player: Player): void {
+  enqueue(
+    videoId: string,
+    title: string,
+    server: ServerSettings,
+    player: Player,
+    length = 0,
+  ): void {
     const existing = this.itemFor(videoId);
     if (existing && existing.status !== 'error') return;
     if (existing) this.queue = this.queue.filter((q) => q !== existing);
     this.queue.push({
+      tried: [],
       videoId,
       title: title || videoId,
       status: 'waiting',
@@ -213,7 +236,7 @@ export class YoutubeFlow {
       savedName: '',
       savedFolder: '',
       saveFailed: false,
-      duration: 0,
+      duration: length,
     });
     void this.pump(server, player);
   }
@@ -249,6 +272,8 @@ export class YoutubeFlow {
   private async pump(server: ServerSettings, player: Player): Promise<void> {
     if (this.pumping) return;
     this.pumping = true;
+    // Phone: keep the app awake (foreground service) while the queue works, also with screen off.
+    if (native) void nativeP?.ytKeepAlive({ on: true }).catch(() => undefined);
     try {
       let first = true;
       for (;;) {
@@ -264,12 +289,21 @@ export class YoutubeFlow {
     } finally {
       this.pumping = false;
       this.waitSec = 0;
+      if (native) void nativeP?.ytKeepAlive({ on: false }).catch(() => undefined);
     }
   }
 
   private async countdown(ms: number): Promise<void> {
     // Nothing to wait for when every waiting item was removed.
     if (!this.queue.some((q) => q.status === 'waiting')) return;
+    // Screen off: the browser slows chained one-second timers to about one tick per minute, which
+    // turned a 5-10 s pause into minutes. One single timer for the whole pause is not slowed that way.
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.waitSec = Math.ceil(ms / 1000);
+      await this.pause(ms);
+      this.waitSec = 0;
+      return;
+    }
     let left = Math.ceil(ms / 1000);
     while (left > 0) {
       this.waitSec = left;
@@ -287,6 +321,10 @@ export class YoutubeFlow {
       item.status = 'done';
       item.phase = 'done';
     } catch (err) {
+      // Private, removed, restricted or region-blocked: look for another upload of the same song.
+      if (isUnavailable(err) && (await this.useAlternative(item, server))) {
+        return this.run(item, server, player);
+      }
       item.error =
         err instanceof ApiError
           ? describeError(err)
@@ -295,6 +333,36 @@ export class YoutubeFlow {
             : describeNativeError(err);
       item.status = 'error';
       item.phase = 'error';
+    }
+  }
+
+  /**
+   * The video cannot be downloaded: search again with the "Song - Artist" label and switch the item
+   * to the first other upload that has the same song name and about the same length. At most two
+   * switches per item. Returns false when nothing suitable is found.
+   */
+  private async useAlternative(item: QueueItem, server: ServerSettings): Promise<boolean> {
+    if (item.tried.length >= 3 || item.title === item.videoId) return false;
+    if (!item.tried.includes(item.videoId)) item.tried.push(item.videoId);
+    const song = normalizeName(item.title.split(' - ')[0] ?? item.title);
+    if (song === '') return false;
+    try {
+      const page = await this.fetchPage(server, item.title, 0);
+      const taken = new Set<string>(this.queue.filter((q) => q !== item).map((q) => q.videoId)); // eslint-disable-line svelte/prefer-svelte-reactivity
+      const pick = page.results.find(
+        (r) =>
+          !item.tried.includes(r.videoId) &&
+          !taken.has(r.videoId) &&
+          normalizeName(simplifyTitle(r.title, r.channel)).includes(song) &&
+          (item.duration <= 0 || Math.abs(r.duration - item.duration) <= item.duration * 0.2),
+      );
+      if (!pick) return false;
+      item.tried.push(pick.videoId);
+      item.videoId = pick.videoId;
+      item.error = '';
+      return true;
+    } catch {
+      return false;
     }
   }
 

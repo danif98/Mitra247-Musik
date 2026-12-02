@@ -143,7 +143,7 @@ export function classifyFailure(output: string): { code: JobErrorCode; message: 
     return { code: 'blocked', message: 'YouTube memblokir permintaan dari server.' };
   }
   if (
-    /private video|members-only|age-restricted|confirm your age|video unavailable|removed|not available|copyright|live event|premieres/i.test(
+    /private video|members-only|age-restricted|confirm your age|video unavailable|video is unavailable|video is not available|has been removed|not available in your country|copyright|live event|premieres in/i.test(
       text,
     )
   ) {

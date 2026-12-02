@@ -42,6 +42,8 @@ export interface MusikPersonal {
     offset?: number;
   }): Promise<{ results: YoutubeSearchResult[]; hasMore: boolean }>;
   ytDownload(opts: { videoId: string; title?: string }): Promise<NativeDownload>;
+  /** Keep the app alive (foreground service + wake lock) while the convert queue runs. */
+  ytKeepAlive(opts: { on: boolean }): Promise<void>;
   ytCancel(opts: { videoId: string }): Promise<void>;
   ytCleanup(opts: { videoId: string }): Promise<void>;
   getSharedText(): Promise<{ text: string }>;
