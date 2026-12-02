@@ -2,6 +2,10 @@
 
 Satu pengguna, tanpa rilis publik; versi dipakai untuk tag repo deploy (`v<versi>`) dan rollback.
 
+## 0.6.6 (2026-12-02)
+
+- Perbaikan 0.6.5: item antrean YouTube dibuat tanpa id awal (`tried` kosong), sehingga `nativeAdd` tidak menemukan item dan tidak pernah memanggil `ytQueueAdd`; semua item tetap "Menunggu".
+
 ## 0.6.5 (2026-12-02)
 
 - **Antrean YouTube dijalankan di plugin Android, bukan di halaman web** (`ytQueueAdd`, `ytQueueState`, event `ytQueue` di `MusikPersonalPlugin.java`). Uji 0.6.4 di HP: saat layar mati WebView ikut tersembunyi, timer dan balasan jembatan tidak sampai ke JavaScript (timer 2 detik tidak jalan dalam 15 detik), jadi antrean yang digerakkan JS berhenti setelah beberapa video. Plugin kini memproses satu video, jeda acak 5-10 detik, dan mengganti video yang tidak bisa diunduh dengan upload lain; halaman hanya menambah item dan menampilkan status. Salinan ke Library (bila diminta) dibuat saat halaman terlihat lagi. `ytDownload` dan `ytKeepAlive` dihapus; `ConvertService` dinyalakan dan dimatikan oleh antrean.

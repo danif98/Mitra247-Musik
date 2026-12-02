@@ -227,7 +227,7 @@ export class YoutubeFlow {
     if (existing && existing.status !== 'error') return;
     if (existing) this.queue = this.queue.filter((q) => q !== existing);
     this.queue.push({
-      tried: [],
+      tried: [videoId],
       videoId,
       title: title || videoId,
       status: 'waiting',
