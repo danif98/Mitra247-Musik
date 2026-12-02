@@ -2,6 +2,10 @@
 
 Satu pengguna, tanpa rilis publik; versi dipakai untuk tag repo deploy (`v<versi>`) dan rollback.
 
+## 0.6.4 (2026-12-02)
+
+- **Jeda antar video di antrean YouTube dijalankan di sisi Android** (`delayMs` pada `ytDownload`, tidur di thread kerja plugin). Uji 0.6.3 di HP menunjukkan timer web tertunda menit-an saat layar mati meski foreground service aktif (jeda 5-10 detik jadi sekitar 7 menit). Hitung mundur web hanya dipakai untuk mode server.
+
 ## 0.6.3 (2026-12-02)
 
 - **Antrean YouTube tetap jalan saat layar mati** (edisi pribadi): `ConvertService` (foreground service tipe dataSync + wake lock parsial) menyala selama antrean bekerja; sebelumnya Android membekukan aplikasi dan hanya satu video yang selesai. Jeda 5-10 detik antar video kini memakai satu timer saat layar mati (timer 1 detik berantai diperlambat browser menjadi sekitar satu tick per menit).

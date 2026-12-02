@@ -484,6 +484,9 @@ public class MusikPersonalPlugin extends Plugin {
     public void ytDownload(PluginCall call) {
         String videoId = call.getString("videoId", "");
         final String wantedTitle = call.getString("title", "");
+        // Pause before this video starts (the queue's gap). Slept here because a web timer is
+        // delayed for minutes while the screen is off.
+        final int delayMs = Math.max(0, Math.min(30_000, call.getInt("delayMs", 0)));
         if (!VIDEO_ID.matcher(videoId).matches()) {
             call.reject("ID video tidak valid.", "invalid_url");
             return;
@@ -496,6 +499,7 @@ public class MusikPersonalPlugin extends Plugin {
         }
         worker.execute(() -> {
             try {
+                if (delayMs > 0) Thread.sleep(delayMs);
                 ensureYoutubeDl();
                 File dir = new File(getContext().getCacheDir(), "ytdl/" + videoId);
                 deleteRecursively(dir);

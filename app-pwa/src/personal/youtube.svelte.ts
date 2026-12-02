@@ -279,12 +279,18 @@ export class YoutubeFlow {
       for (;;) {
         const next = this.queue.find((q) => q.status === 'waiting');
         if (!next) break;
-        if (!first) await this.countdown(this.gap());
+        // Phone: the pause runs in the app's worker thread (see `delayMs` of ytDownload). A web timer
+        // is delayed for minutes while the screen is off, even with the foreground service.
+        let delayMs = 0;
+        if (!first) {
+          if (native) delayMs = this.gap();
+          else await this.countdown(this.gap());
+        }
         // The item may have been removed during the pause.
         if (!this.queue.includes(next)) continue;
         first = false;
         next.status = 'running';
-        await this.run(next, server, player);
+        await this.run(next, server, player, delayMs);
       }
     } finally {
       this.pumping = false;
@@ -313,10 +319,15 @@ export class YoutubeFlow {
     this.waitSec = 0;
   }
 
-  private async run(item: QueueItem, server: ServerSettings, player: Player): Promise<void> {
+  private async run(
+    item: QueueItem,
+    server: ServerSettings,
+    player: Player,
+    delayMs = 0,
+  ): Promise<void> {
     item.phase = 'queued';
     try {
-      if (native) await this.runNative(item, nativeP!, player);
+      if (native) await this.runNative(item, nativeP!, player, delayMs);
       else await this.runServer(item, server, player);
       item.status = 'done';
       item.phase = 'done';
@@ -387,6 +398,7 @@ export class YoutubeFlow {
     item: QueueItem,
     plugin: NonNullable<typeof nativeP>,
     player: Player,
+    delayMs = 0,
   ): Promise<void> {
     const videoId = item.videoId;
     const progress = await plugin.addListener('ytProgress', (e) => {
@@ -394,9 +406,11 @@ export class YoutubeFlow {
       item.phase = e.stage === 'convert' ? 'convert' : 'download';
     });
     try {
-      item.phase = 'download';
+      // Shows "waiting" during the pause that the plugin sleeps before it starts.
+      item.phase = delayMs > 0 ? 'queued' : 'download';
       const done = await plugin.ytDownload({
         videoId,
+        ...(delayMs > 0 ? { delayMs } : {}),
         ...(item.title !== videoId ? { title: item.title } : {}),
       });
       if (item.title === videoId) item.title = simplifyTitle(done.title);
