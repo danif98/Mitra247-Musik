@@ -175,9 +175,9 @@ export const id = {
     removeTitle: 'Hapus dari playlist',
     removeList: 'Hapus dari playlist saja',
     removeListHint: 'Lagu tetap ada di Library dan playlist lain.',
-    removeBoth: 'Hapus dari playlist dan Library',
+    removeBoth: 'Hapus dari playlist, Library dan File',
     removeBothHint:
-      'Lagu hilang dari Library dan semua playlist. File asli di HP tidak ikut terhapus.',
+      'Lagu hilang dari semua playlist dan Library. Salinan file di aplikasi dihapus; file asli di HP tidak ikut terhapus.',
     moveUp: 'Naik',
     moveDown: 'Turun',
     songs: 'lagu',
