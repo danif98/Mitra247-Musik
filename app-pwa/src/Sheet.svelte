@@ -5,8 +5,10 @@
     title: string;
     onclose: () => void;
     children: Snippet;
+    /** Always visible below the scrolling body (the save / confirm buttons). */
+    footer?: Snippet;
   }
-  let { title, onclose, children }: Props = $props();
+  let { title, onclose, children, footer }: Props = $props();
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
@@ -23,6 +25,7 @@
   >
     <h2>{title}</h2>
     <div class="body">{@render children()}</div>
+    {#if footer}<div class="foot">{@render footer()}</div>{/if}
   </div>
 </div>
 
@@ -40,7 +43,7 @@
     width: min(560px, 100%);
     max-height: calc(100dvh - 24px - var(--sat));
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 10px;
     padding: 16px 14px calc(14px + var(--sab));
     border-radius: 18px 18px 0 0;
@@ -51,6 +54,10 @@
     margin: 0;
     font-size: 1.05rem;
     overflow-wrap: anywhere;
+  }
+  .foot {
+    display: grid;
+    gap: 8px;
   }
   .body {
     display: grid;

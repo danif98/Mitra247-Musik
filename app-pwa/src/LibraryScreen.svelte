@@ -203,8 +203,10 @@
         {#if has}<small>{pt.inPlaylist}</small>{/if}
       </button>
     {/each}
-    <button type="button" class="primary" onclick={() => addToNew(song)}>＋ {pt.new}</button>
-    <button type="button" onclick={() => (toAdd = null)}>{t.cancel}</button>
+    {#snippet footer()}
+      <button type="button" class="primary" onclick={() => addToNew(song)}>＋ {pt.new}</button>
+      <button type="button" onclick={() => (toAdd = null)}>{t.cancel}</button>
+    {/snippet}
   </Sheet>
 {/if}
 

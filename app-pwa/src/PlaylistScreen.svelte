@@ -184,9 +184,11 @@
           {/each}
         </ul>
       {/if}
-      <button type="button" class="primary" onclick={finishAdd}
-        >{t.addDone}{picked.length ? ` (${picked.length})` : ''}</button
-      >
+      {#snippet footer()}
+        <button type="button" class="primary" id="playlist-add-done" onclick={finishAdd}
+          >{picked.length ? `${t.addSave} (${picked.length})` : t.addDone}</button
+        >
+      {/snippet}
     </Sheet>
   {/if}
 
