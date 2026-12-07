@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { formatDuration, playlistSongs } from '@musik/core';
+  import { formatDuration, isSupportedAudio, playlistSongs } from '@musik/core';
+  import Icon from '@musik/ui/components/Icon.svelte';
+  import { tick } from 'svelte';
   import type { Playlist, SongMeta } from '@musik/core';
   import { id } from '@musik/ui';
   import type { Player } from './player.svelte';
@@ -21,16 +23,43 @@
   const open = $derived(player.playlists.find((p) => p.id === openId) ?? null);
   const items = $derived(open ? playlistSongs(open, player.songs) : []);
 
+  let titleEl = $state<HTMLInputElement | null>(null);
+  let importMsg = $state('');
+  let importing = $state(false);
+
+  /** New playlist with a default name; the name is edited right in the title. */
   async function create() {
-    const name = prompt(t.namePrompt, '');
-    if (name === null) return;
-    const pl = await player.createPlaylist(name);
+    const pl = await player.createPlaylist(`${t.defaultName} ${player.playlists.length + 1}`);
     openId = pl.id;
+    await tick();
+    titleEl?.focus();
+    titleEl?.select();
   }
 
-  async function rename(pl: Playlist) {
-    const name = prompt(t.namePrompt, pl.name);
-    if (name !== null) await player.renamePlaylist(pl, name);
+  async function rename(pl: Playlist, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const name = input.value.trim();
+    if (!name) input.value = pl.name;
+    else if (name !== pl.name) await player.renamePlaylist(pl, name);
+  }
+
+  /** Songs from the phone storage: copied into the Library, then put on this playlist. */
+  async function onPhoneFiles(pl: Playlist, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []).filter(isSupportedAudio);
+    input.value = '';
+    if (files.length === 0) {
+      importMsg = lib.unsupported;
+      return;
+    }
+    importing = true;
+    importMsg = `${t.importing} ${files.length}…`;
+    const before = new Set(player.songs.map((s) => s.id));
+    await player.addFiles(files);
+    const fresh = player.songs.filter((s) => !before.has(s.id)).map((s) => s.id);
+    await player.addToPlaylist(pl, fresh);
+    importing = false;
+    importMsg = `${fresh.length} ${t.imported}`;
   }
 
   async function dropPlaylist(pl: Playlist) {
@@ -54,6 +83,7 @@
 
   function startAdd() {
     picked = [];
+    importMsg = '';
     adding = true;
   }
 
@@ -104,23 +134,50 @@
       <button type="button" class="back" aria-label={t.back} onclick={() => (openId = null)}
         >←</button
       >
-      <h2>{open.name}</h2>
+      <input
+        class="title"
+        id="playlist-title"
+        type="text"
+        value={open.name}
+        aria-label={t.nameLabel}
+        enterkeyhint="done"
+        bind:this={titleEl}
+        onchange={(e) => rename(open, e)}
+        onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
     </div>
     <div class="actions">
       <button
         type="button"
         class="primary"
         id="playlist-play"
+        aria-label={t.playAll}
+        title={t.playAll}
         disabled={items.length === 0}
-        onclick={() => playAll(open, false)}>▶ {t.playAll}</button
+        onclick={() => playAll(open, false)}><Icon name="play" size={22} /></button
       >
-      <button type="button" disabled={items.length === 0} onclick={() => playAll(open, true)}
-        >{t.shuffle}</button
+      <button
+        type="button"
+        id="playlist-shuffle"
+        aria-label={t.shuffle}
+        title={t.shuffle}
+        disabled={items.length === 0}
+        onclick={() => playAll(open, true)}><Icon name="shuffle" size={22} /></button
       >
-      <button type="button" id="playlist-add-songs" onclick={startAdd}>＋ {t.addSongs}</button>
-      <button type="button" onclick={() => rename(open)}>{t.rename}</button>
-      <button type="button" class="danger" onclick={() => dropPlaylist(open)}
-        >{t.deletePlaylist}</button
+      <button
+        type="button"
+        id="playlist-add-songs"
+        aria-label={t.addSongs}
+        title={t.addSongs}
+        onclick={startAdd}><Icon name="plus" size={22} /></button
+      >
+      <button
+        type="button"
+        class="danger"
+        id="playlist-delete"
+        aria-label={t.deletePlaylist}
+        title={t.deletePlaylist}
+        onclick={() => dropPlaylist(open)}><Icon name="trash" size={22} /></button
       >
     </div>
 
@@ -133,9 +190,12 @@
       <ul id="playlist-songs">
         {#each items as song, i (song.id)}
           <li class:current={player.current?.id === song.id}>
-            <button type="button" class="open" onclick={() => play(open, song)}>
-              <span class="name">{song.title}</span>
-              <span class="meta">{formatDuration(song.duration)}</span>
+            <button type="button" class="open numbered" onclick={() => play(open, song)}>
+              <span class="no" aria-hidden="true">{i + 1}</span>
+              <span class="txt">
+                <span class="name">{song.title}</span>
+                <span class="meta">{formatDuration(song.duration)}</span>
+              </span>
             </button>
             <button
               type="button"
@@ -153,7 +213,7 @@
               type="button"
               class="rm"
               aria-label="{t.removeTitle}: {song.title}"
-              onclick={() => (removing = song)}>🗑</button
+              onclick={() => (removing = song)}><Icon name="trash" size={20} /></button
             >
           </li>
         {/each}
@@ -185,6 +245,19 @@
         </ul>
       {/if}
       {#snippet footer()}
+        <label class="btn file" class:busy={importing}>
+          <Icon name="phone" size={20} />
+          {t.fromPhone}
+          <input
+            type="file"
+            id="playlist-import"
+            accept="audio/*,.flac,.m4a,.opus"
+            multiple
+            disabled={importing}
+            onchange={(e) => onPhoneFiles(open, e)}
+          />
+        </label>
+        {#if importMsg}<p class="muted" role="status">{importMsg}</p>{/if}
         <button type="button" class="primary" id="playlist-add-done" onclick={finishAdd}
           >{picked.length ? `${t.addSave} (${picked.length})` : t.addDone}</button
         >
@@ -226,11 +299,6 @@
   p {
     margin: 0;
   }
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
-    overflow-wrap: anywhere;
-  }
   .muted {
     color: var(--muted);
     font-size: 0.9rem;
@@ -247,10 +315,58 @@
     align-items: center;
     gap: 8px;
   }
+  .title {
+    min-width: 0;
+    min-height: var(--tap);
+    padding: 0 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--edge);
+    background: var(--panel);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .title:focus {
+    outline: 2px solid var(--accent);
+  }
   .actions {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
+  }
+  .actions button,
+  #playlist-songs li button:not(.open) {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .file {
+    position: relative;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .numbered {
+    grid-template-columns: 2.5ch 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .no {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .txt {
+    display: grid;
+    min-width: 0;
   }
   .danger {
     color: var(--bad);

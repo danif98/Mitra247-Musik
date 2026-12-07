@@ -876,73 +876,6 @@
     display: contents;
   }
 
-  /* Phone held sideways: transport and waveform on the left, queue / practice on the right. */
-  @media (orientation: landscape) and (max-height: 600px) {
-    .screen {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-      column-gap: 16px;
-      row-gap: 10px;
-      align-items: start;
-    }
-    .screen > :global(.error),
-    .screen > :global(.muted),
-    .screen > .empty {
-      grid-column: 1 / -1;
-    }
-    .left {
-      display: grid;
-      gap: 6px;
-      align-content: start;
-      min-width: 0;
-    }
-    .side {
-      display: grid;
-      gap: 10px;
-      align-content: start;
-      min-width: 0;
-      position: sticky;
-      top: 0;
-      max-height: calc(100dvh - 24px - var(--sat) - var(--sab));
-      overflow-y: auto;
-    }
-    .now {
-      grid-template-columns: 64px 1fr;
-      gap: 12px;
-      padding: 8px 10px;
-    }
-    .cover {
-      width: 56px;
-      height: 56px;
-      border-radius: 12px;
-    }
-    .empty {
-      padding: 8px 0;
-    }
-    .deck {
-      gap: 6px;
-    }
-    .round {
-      width: 46px;
-      height: 46px;
-    }
-    .round.big {
-      width: 58px;
-      height: 58px;
-    }
-    .sub button {
-      min-height: 34px;
-    }
-    .modehint {
-      display: none;
-    }
-    .badges {
-      margin-top: 0;
-    }
-    .queue {
-      max-height: max(150px, calc(100dvh - 200px - var(--sat) - var(--sab))) !important;
-    }
-  }
-
   /* empty state */
   .empty {
     display: grid;
@@ -1603,5 +1536,72 @@
   .card .bottom {
     padding-top: 6px;
     border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+
+  /* Phone held sideways: transport and waveform on the left, queue / practice on the right. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .screen {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      column-gap: 16px;
+      row-gap: 10px;
+      align-items: start;
+    }
+    .screen > :global(.error),
+    .screen > :global(.muted),
+    .screen > .empty {
+      grid-column: 1 / -1;
+    }
+    .left {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      min-width: 0;
+    }
+    .side {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      min-width: 0;
+      position: sticky;
+      top: 0;
+      max-height: calc(100dvh - 24px - var(--sat) - var(--sab));
+      overflow-y: auto;
+    }
+    .now {
+      grid-template-columns: 64px 1fr;
+      gap: 12px;
+      padding: 8px 10px;
+    }
+    .cover {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+    }
+    .empty {
+      padding: 8px 0;
+    }
+    .deck {
+      gap: 6px;
+    }
+    .round {
+      width: 46px;
+      height: 46px;
+    }
+    .round.big {
+      width: 58px;
+      height: 58px;
+    }
+    .sub button {
+      min-height: 34px;
+    }
+    .modehint {
+      display: none;
+    }
+    .badges {
+      margin-top: 0;
+    }
+    .queue {
+      max-height: max(150px, calc(100dvh - 200px - var(--sat) - var(--sab))) !important;
+    }
   }
 </style>

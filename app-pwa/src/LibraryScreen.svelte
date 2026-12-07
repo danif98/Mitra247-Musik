@@ -73,9 +73,7 @@
   }
 
   async function addToNew(song: SongMeta) {
-    const name = prompt(pt.namePrompt, '');
-    if (name === null) return;
-    await player.createPlaylist(name, [song.id]);
+    await player.createPlaylist(`${pt.defaultName} ${player.playlists.length + 1}`, [song.id]);
     toAdd = null;
   }
 </script>
