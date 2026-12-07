@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
+  import { pushBack } from './back';
 
   interface Props {
     title: string;
@@ -9,6 +10,9 @@
     footer?: Snippet;
   }
   let { title, onclose, children, footer }: Props = $props();
+
+  // The back button closes the dialog.
+  onMount(() => pushBack(() => onclose()));
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />

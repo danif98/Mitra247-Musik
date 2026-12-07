@@ -2,6 +2,7 @@
   import { formatDuration, isSupportedAudio, playlistSongs } from '@musik/core';
   import Icon from '@musik/ui/components/Icon.svelte';
   import { tick } from 'svelte';
+  import { pushBack } from './back';
   import type { Playlist, SongMeta } from '@musik/core';
   import { id } from '@musik/ui';
   import type { Player } from './player.svelte';
@@ -28,6 +29,14 @@
   let importing = $state(false);
 
   /** New playlist with a default name; the name is edited right in the title. */
+  // Back from an open playlist returns to the list of playlists.
+  $effect(() => {
+    if (openId === null) return;
+    return pushBack(() => {
+      openId = null;
+    });
+  });
+
   async function create() {
     const pl = await player.createPlaylist(`${t.defaultName} ${player.playlists.length + 1}`);
     openId = pl.id;

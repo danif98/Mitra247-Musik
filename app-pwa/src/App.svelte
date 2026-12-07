@@ -17,6 +17,7 @@
     sharedUrlFromLocation,
   } from '@personal';
   import { SearchFlow } from './search.svelte';
+  import { pushBack } from './back';
   import { DeviceMusic } from './device.svelte';
   import { bindNative } from './native-bridge.svelte';
   import { account } from './account/account.svelte';
@@ -37,6 +38,27 @@
   const searchFlow = new SearchFlow();
   const device = new DeviceMusic();
   let tab = $state<Tab>('library');
+
+  // Back button: return to the screen visited before; the wrapper closes the app on a second press.
+  const visited: Tab[] = [];
+  let prevTab: Tab = 'library'; // the initial tab
+  let goingBack = false;
+  $effect(() => {
+    const now = tab;
+    if (now === prevTab) return;
+    if (!goingBack && visited[visited.length - 1] !== prevTab) visited.push(prevTab);
+    if (visited.length > 20) visited.shift();
+    goingBack = false;
+    prevTab = now;
+  });
+  onMount(() =>
+    pushBack(() => {
+      const back = visited.pop();
+      if (back === undefined) return false;
+      goingBack = true;
+      tab = back;
+    }),
+  );
 
   // Android app: notification controls.
   bindNative(player);

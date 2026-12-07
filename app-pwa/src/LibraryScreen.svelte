@@ -1,13 +1,14 @@
 <script lang="ts">
   import { id } from '@musik/ui';
   import { formatBytes, formatDuration, isSupportedAudio, matchesQuery } from '@musik/core';
-  import type { SongMeta } from '@musik/core';
+  import type { Playlist, SongMeta } from '@musik/core';
   import Icon from '@musik/ui/components/Icon.svelte';
   import type { Player } from './player.svelte';
   import type { DeviceMusic } from './device.svelte';
   import DeviceMusicScreen from './DeviceMusicScreen.svelte';
   import PlaylistScreen from './PlaylistScreen.svelte';
   import Sheet from './Sheet.svelte';
+  import { pushBack } from './back';
   import { native } from './native';
   import { personalSourceLabel } from '@personal';
 
@@ -68,8 +69,25 @@
     if (name !== null) await player.rename(song, name);
   }
 
-  async function remove(song: SongMeta) {
-    if (confirm(t.removeConfirm)) await player.remove(song);
+  /** Song waiting for the delete choice. */
+  let removing = $state<SongMeta | null>(null);
+
+  // Back from Playlist / Musik di HP returns to the Library list.
+  $effect(() => {
+    if (view === 'library') return;
+    return pushBack(() => {
+      view = 'library';
+    });
+  });
+
+  async function removeFile(song: SongMeta) {
+    removing = null;
+    await player.remove(song);
+  }
+
+  async function removeFromList(pl: Playlist, song: SongMeta) {
+    removing = null;
+    await player.removeFromPlaylist(pl, song);
   }
 
   async function addToNew(song: SongMeta) {
@@ -173,8 +191,10 @@
             <button type="button" aria-label="{t.rename}: {song.title}" onclick={() => rename(song)}
               >✎</button
             >
-            <button type="button" aria-label="{t.remove}: {song.title}" onclick={() => remove(song)}
-              >🗑</button
+            <button
+              type="button"
+              aria-label="{t.remove}: {song.title}"
+              onclick={() => (removing = song)}>🗑</button
             >
           </li>
         {/each}
@@ -182,6 +202,25 @@
     {/if}
   {/if}
 </section>
+
+{#if removing}
+  {@const song = removing}
+  <Sheet title="{t.removeTitle}: {song.title}" onclose={() => (removing = null)}>
+    {#each player.playlists.filter((p) => p.songIds.includes(song.id)) as pl (pl.id)}
+      <button type="button" class="choice" onclick={() => removeFromList(pl, song)}>
+        <strong>{pt.removeList}: {pl.name}</strong>
+        <small>{pt.removeListHint}</small>
+      </button>
+    {/each}
+    <button type="button" class="choice danger" id="remove-file" onclick={() => removeFile(song)}>
+      <strong>{pt.removeBoth}</strong>
+      <small>{pt.removeBothHint}</small>
+    </button>
+    {#snippet footer()}
+      <button type="button" onclick={() => (removing = null)}>{t.cancel}</button>
+    {/snippet}
+  </Sheet>
+{/if}
 
 {#if toAdd}
   {@const song = toAdd}
@@ -234,6 +273,19 @@
   }
   .views.three {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .choice {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+    text-align: left;
+    padding: 10px 14px;
+  }
+  .choice small {
+    color: var(--muted);
+  }
+  .choice.danger {
+    color: var(--bad);
   }
   .plpick {
     display: flex;
