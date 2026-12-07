@@ -10,6 +10,7 @@ export * from './audio/minus-one';
 export * from './library/meta';
 export * from './library/peaks';
 export * from './library/store';
+export * from './library/playlist';
 export * from './api/client';
 export * from './api/title';
 export * from './library/queue';

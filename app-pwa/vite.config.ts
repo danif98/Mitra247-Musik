@@ -104,7 +104,7 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         // Personal edition: the Android share sheet can send a link to the app.
         ...(isPlay
           ? {}

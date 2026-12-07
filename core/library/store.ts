@@ -5,9 +5,11 @@
 import { analyzeAudio } from './peaks';
 import { songSignature, titleFromFileName, type SongMeta } from './meta';
 import { normalizePreset, type Preset } from '../practice/preset';
+import { normalizePlaylist, type Playlist } from './playlist';
 
 const DB_NAME = 'musik';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
+const PLAYLISTS = 'playlists';
 const PRESETS = 'presets';
 const STORE = 'songs';
 const DIR = 'songs';
@@ -47,6 +49,10 @@ export class LibraryStore {
         // v3: presets also carry a signature (title + size) to match songs across devices
         const presets = open.transaction!.objectStore(PRESETS);
         if (!presets.indexNames.contains('sig')) presets.createIndex('sig', 'sig');
+        // v4: playlists (lists of library song ids)
+        if (!open.result.objectStoreNames.contains(PLAYLISTS)) {
+          open.result.createObjectStore(PLAYLISTS, { keyPath: 'id' });
+        }
       };
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
@@ -181,9 +187,33 @@ export class LibraryStore {
     await req(store.put(row));
   }
 
+  async listPlaylists(): Promise<Playlist[]> {
+    const db = await this.db();
+    const rows = (await req(
+      db.transaction(PLAYLISTS).objectStore(PLAYLISTS).getAll(),
+    )) as unknown[];
+    return rows.map(normalizePlaylist).filter((p): p is Playlist => p !== null);
+  }
+
+  async savePlaylist(pl: Playlist): Promise<void> {
+    const db = await this.db();
+    await req(db.transaction(PLAYLISTS, 'readwrite').objectStore(PLAYLISTS).put(pl));
+  }
+
+  async deletePlaylist(id: string): Promise<void> {
+    const db = await this.db();
+    await req(db.transaction(PLAYLISTS, 'readwrite').objectStore(PLAYLISTS).delete(id));
+  }
+
+  /** Delete a song file and its metadata; playlists that list it drop it too. */
   async remove(id: string): Promise<void> {
     const db = await this.db();
     await req(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id));
+    for (const pl of await this.listPlaylists().catch(() => [] as Playlist[])) {
+      if (pl.songIds.includes(id)) {
+        await this.savePlaylist({ ...pl, songIds: pl.songIds.filter((x) => x !== id) });
+      }
+    }
     await this.deletePreset(id).catch(() => undefined);
     const dir = await this.dir();
     await dir.removeEntry(id).catch(() => undefined);
@@ -194,6 +224,7 @@ export class LibraryStore {
     const db = await this.db();
     await req(db.transaction(STORE, 'readwrite').objectStore(STORE).clear());
     await req(db.transaction(PRESETS, 'readwrite').objectStore(PRESETS).clear());
+    await req(db.transaction(PLAYLISTS, 'readwrite').objectStore(PLAYLISTS).clear());
     const root = await navigator.storage.getDirectory();
     await root.removeEntry(DIR, { recursive: true }).catch(() => undefined);
   }

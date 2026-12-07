@@ -163,4 +163,29 @@
     outline: none;
     background: var(--panel-2);
   }
+
+  /* Phone held sideways: the tabs become a rail on the left, the content gets the full width. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    main {
+      max-width: none;
+      margin: 0;
+      padding: calc(10px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab))
+        calc(104px + var(--sal));
+    }
+    nav {
+      inset: 0 auto 0 0;
+      width: calc(92px + var(--sal));
+      grid-template-columns: 1fr;
+      grid-auto-rows: minmax(0, 1fr);
+      align-content: stretch;
+      padding: calc(6px + var(--sat)) 6px calc(6px + var(--sab)) calc(6px + var(--sal));
+      border-top: 0;
+      border-right: 1px solid var(--panel-2);
+    }
+    nav button {
+      min-height: 0;
+      padding: 0 4px;
+      font-size: 0.85rem;
+    }
+  }
 </style>

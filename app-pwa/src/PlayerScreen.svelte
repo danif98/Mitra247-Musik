@@ -193,647 +193,652 @@
       </div>
     </div>
   {:else}
-    <article class="now" class:compact={practice} aria-label={t.nowPlaying}>
-      <div class="cover" style="--h: {hue}" class:spin={player.playing} aria-hidden="true">
-        <Icon name="music" size={34} />
-      </div>
-      <div class="meta">
-        <p class="kicker">
-          <span id="queue-source">{player.queueLabel || t.nowPlaying}</span>
-          {#if player.queue.length > 1}<span aria-hidden="true">·</span>
-            <span id="queue-pos">{player.queueIndex + 1} / {player.queue.length}</span>{/if}
-        </p>
-        <h1 id="song-title">{player.current.title}</h1>
-        {#if subtitle}<p class="artist">{subtitle}</p>{/if}
-        <div class="badges" class:hidden={practice}>
-          <button type="button" class="badge" onclick={() => setTab('practice')}
-            >{player.tempo.toFixed(2)}×</button
-          >
-          <button type="button" class="badge" onclick={() => setTab('practice')}
-            >{t.key} {player.semitone > 0 ? `+${player.semitone}` : player.semitone}</button
-          >
-          {#if player.loopA !== null || player.loopB !== null}
-            <span class="badge on">A-B</span>
-          {/if}
-          {#if player.minusOne}<span class="badge on">{t.minusOne}</span>{/if}
-          {#if player.detectedKey}
-            <span
-              class="badge"
-              id="key-badge"
-              title={player.detectedKey.confident ? t.keyOriginal : t.keyUnsure}
-              >{t.keyOriginal}: {player.detectedKey.confident ? '' : '~'}{formatKeyName(
-                player.detectedKey,
-              )}</span
+    <div class="left">
+      <article class="now" class:compact={practice} aria-label={t.nowPlaying}>
+        <div class="cover" style="--h: {hue}" class:spin={player.playing} aria-hidden="true">
+          <Icon name="music" size={34} />
+        </div>
+        <div class="meta">
+          <p class="kicker">
+            <span id="queue-source">{player.queueLabel || t.nowPlaying}</span>
+            {#if player.queue.length > 1}<span aria-hidden="true">·</span>
+              <span id="queue-pos">{player.queueIndex + 1} / {player.queue.length}</span>{/if}
+          </p>
+          <h1 id="song-title">{player.current.title}</h1>
+          {#if subtitle}<p class="artist">{subtitle}</p>{/if}
+          <div class="badges" class:hidden={practice}>
+            <button type="button" class="badge" onclick={() => setTab('practice')}
+              >{player.tempo.toFixed(2)}×</button
             >
-          {/if}
+            <button type="button" class="badge" onclick={() => setTab('practice')}
+              >{t.key} {player.semitone > 0 ? `+${player.semitone}` : player.semitone}</button
+            >
+            {#if player.loopA !== null || player.loopB !== null}
+              <span class="badge on">A-B</span>
+            {/if}
+            {#if player.minusOne}<span class="badge on">{t.minusOne}</span>{/if}
+            {#if player.detectedKey}
+              <span
+                class="badge"
+                id="key-badge"
+                title={player.detectedKey.confident ? t.keyOriginal : t.keyUnsure}
+                >{t.keyOriginal}: {player.detectedKey.confident ? '' : '~'}{formatKeyName(
+                  player.detectedKey,
+                )}</span
+              >
+            {/if}
+          </div>
         </div>
-      </div>
-    </article>
-    {#if player.currentIsTemp && !practice}
-      <p class="muted savebar">
-        <span>{t.temp}</span>
-        <button type="button" class="link" id="save-temp" onclick={() => player.saveCurrent()}>
-          <Icon name="save" size={16} />{t.saveTemp}
-        </button>
-      </p>
-    {/if}
-    {#if player.countingIn}<p class="muted" id="counting">{t.counting}</p>{/if}
-
-    <div class="seek">
-      <Waveform
-        peaks={player.current.peaks}
-        position={player.position}
-        duration={player.duration}
-        label={t.seek}
-        height={practice ? 48 : 72}
-        loopA={player.loopA}
-        loopB={player.loopB}
-        onseek={(s) => player.seek(s)}
-      />
-      <p class="time">
-        <span id="pos"
-          >{formatDuration(player.position) === '–'
-            ? '0:00'
-            : formatDuration(player.position)}</span
-        >
-        <span>{formatDuration(player.duration)}</span>
-      </p>
-    </div>
-
-    <div class="deck" class:practice role="group" aria-label="Kontrol putar">
-      <div class="main">
-        {#if practice}
-          <button
-            type="button"
-            class="round soft"
-            aria-label={t.back5}
-            onclick={() => player.skip(-5)}><Icon name="back5" size={22} /></button
-          >
-        {:else}
-          <button
-            type="button"
-            class="round soft"
-            id="mode-shuffle"
-            aria-pressed={player.shuffle}
-            aria-label={t.shuffle}
-            title={t.shuffle}
-            onclick={() => player.toggleShuffle()}
-          >
-            <Icon name="shuffle" size={22} />
+      </article>
+      {#if player.currentIsTemp && !practice}
+        <p class="muted savebar">
+          <span>{t.temp}</span>
+          <button type="button" class="link" id="save-temp" onclick={() => player.saveCurrent()}>
+            <Icon name="save" size={16} />{t.saveTemp}
           </button>
-        {/if}
-        <button
-          type="button"
-          class="round"
-          id="prev"
-          aria-label={t.prev}
-          onclick={() => player.prev()}><Icon name="prev" size={practice ? 22 : 26} /></button
-        >
-        <button
-          type="button"
-          class="round big primary play"
-          id="play"
-          aria-label={player.playing ? t.pause : t.play}
-          onclick={() => player.toggle()}
-        >
-          <Icon name={player.playing ? 'pause' : 'play'} size={practice ? 26 : 34} />
-        </button>
-        <button
-          type="button"
-          class="round"
-          id="next"
-          aria-label={t.next}
-          disabled={!player.hasNext}
-          onclick={() => player.next()}><Icon name="next" size={practice ? 22 : 26} /></button
-        >
-        {#if practice}
-          <button
-            type="button"
-            class="round soft"
-            aria-label={t.fwd5}
-            onclick={() => player.skip(5)}><Icon name="fwd5" size={22} /></button
-          >
-        {/if}
-        <button
-          type="button"
-          class="round soft"
-          id="mode-repeat"
-          aria-pressed={player.repeat !== 'off'}
-          aria-label={repeatLabel}
-          title={repeatLabel}
-          onclick={() => player.cycleRepeat()}
-        >
-          <Icon name={player.repeat === 'one' ? 'repeatOne' : 'repeat'} size={22} />
-        </button>
-      </div>
-      {#if !practice}
-        <div class="sub">
-          <button type="button" aria-label={t.back5} onclick={() => player.skip(-5)}
-            ><Icon name="back5" size={20} /><span>5s</span></button
-          >
-          <button type="button" id="stop" aria-label={t.stop} onclick={() => player.stop()}
-            ><Icon name="stop" size={20} /><span>{t.stop}</span></button
-          >
-          <button type="button" aria-label={t.fwd5} onclick={() => player.skip(5)}
-            ><Icon name="fwd5" size={20} /><span>5s</span></button
-          >
-          <button
-            type="button"
-            id="mode-autonext"
-            aria-pressed={player.autoNext}
-            aria-label={t.autoNext}
-            title={t.autoNext}
-            onclick={() => player.toggleAutoNext()}
-          >
-            <Icon name="autoNext" size={20} /><span>{t.autoNextShort}</span>
-          </button>
-        </div>
-        <p class="muted modehint" id="mode-hint" aria-live="polite">
-          {player.queueEnded && !player.playing ? t.queueDone : repeatLabel}
         </p>
       {/if}
+      {#if player.countingIn}<p class="muted" id="counting">{t.counting}</p>{/if}
+
+      <div class="seek">
+        <Waveform
+          peaks={player.current.peaks}
+          position={player.position}
+          duration={player.duration}
+          label={t.seek}
+          height={practice ? 48 : 72}
+          loopA={player.loopA}
+          loopB={player.loopB}
+          onseek={(s) => player.seek(s)}
+        />
+        <p class="time">
+          <span id="pos"
+            >{formatDuration(player.position) === '–'
+              ? '0:00'
+              : formatDuration(player.position)}</span
+          >
+          <span>{formatDuration(player.duration)}</span>
+        </p>
+      </div>
+
+      <div class="deck" class:practice role="group" aria-label="Kontrol putar">
+        <div class="main">
+          {#if practice}
+            <button
+              type="button"
+              class="round soft"
+              aria-label={t.back5}
+              onclick={() => player.skip(-5)}><Icon name="back5" size={22} /></button
+            >
+          {:else}
+            <button
+              type="button"
+              class="round soft"
+              id="mode-shuffle"
+              aria-pressed={player.shuffle}
+              aria-label={t.shuffle}
+              title={t.shuffle}
+              onclick={() => player.toggleShuffle()}
+            >
+              <Icon name="shuffle" size={22} />
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="round"
+            id="prev"
+            aria-label={t.prev}
+            onclick={() => player.prev()}><Icon name="prev" size={practice ? 22 : 26} /></button
+          >
+          <button
+            type="button"
+            class="round big primary play"
+            id="play"
+            aria-label={player.playing ? t.pause : t.play}
+            onclick={() => player.toggle()}
+          >
+            <Icon name={player.playing ? 'pause' : 'play'} size={practice ? 26 : 34} />
+          </button>
+          <button
+            type="button"
+            class="round"
+            id="next"
+            aria-label={t.next}
+            disabled={!player.hasNext}
+            onclick={() => player.next()}><Icon name="next" size={practice ? 22 : 26} /></button
+          >
+          {#if practice}
+            <button
+              type="button"
+              class="round soft"
+              aria-label={t.fwd5}
+              onclick={() => player.skip(5)}><Icon name="fwd5" size={22} /></button
+            >
+          {/if}
+          <button
+            type="button"
+            class="round soft"
+            id="mode-repeat"
+            aria-pressed={player.repeat !== 'off'}
+            aria-label={repeatLabel}
+            title={repeatLabel}
+            onclick={() => player.cycleRepeat()}
+          >
+            <Icon name={player.repeat === 'one' ? 'repeatOne' : 'repeat'} size={22} />
+          </button>
+        </div>
+        {#if !practice}
+          <div class="sub">
+            <button type="button" aria-label={t.back5} onclick={() => player.skip(-5)}
+              ><Icon name="back5" size={20} /><span>5s</span></button
+            >
+            <button type="button" id="stop" aria-label={t.stop} onclick={() => player.stop()}
+              ><Icon name="stop" size={20} /><span>{t.stop}</span></button
+            >
+            <button type="button" aria-label={t.fwd5} onclick={() => player.skip(5)}
+              ><Icon name="fwd5" size={20} /><span>5s</span></button
+            >
+            <button
+              type="button"
+              id="mode-autonext"
+              aria-pressed={player.autoNext}
+              aria-label={t.autoNext}
+              title={t.autoNext}
+              onclick={() => player.toggleAutoNext()}
+            >
+              <Icon name="autoNext" size={20} /><span>{t.autoNextShort}</span>
+            </button>
+          </div>
+          <p class="muted modehint" id="mode-hint" aria-live="polite">
+            {player.queueEnded && !player.playing ? t.queueDone : repeatLabel}
+          </p>
+        {/if}
+      </div>
     </div>
 
-    <div class="tabs" role="tablist" aria-label={t.sections}>
-      <button
-        type="button"
-        role="tab"
-        id="ptab-queue"
-        aria-selected={tab === 'queue'}
-        onclick={() => setTab('queue')}
-      >
-        <Icon name="list" size={20} />{t.queue}
-        {#if player.queue.length > 0}<span class="count">{player.queue.length}</span>{/if}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="ptab-practice"
-        aria-selected={tab === 'practice'}
-        onclick={() => setTab('practice')}
-      >
-        <Icon name="eq" size={20} />{t.practice}
-      </button>
-    </div>
+    <div class="side">
+      <div class="tabs" role="tablist" aria-label={t.sections}>
+        <button
+          type="button"
+          role="tab"
+          id="ptab-queue"
+          aria-selected={tab === 'queue'}
+          onclick={() => setTab('queue')}
+        >
+          <Icon name="list" size={20} />{t.queue}
+          {#if player.queue.length > 0}<span class="count">{player.queue.length}</span>{/if}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="ptab-practice"
+          aria-selected={tab === 'practice'}
+          onclick={() => setTab('practice')}
+        >
+          <Icon name="eq" size={20} />{t.practice}
+        </button>
+      </div>
 
-    {#if tab === 'queue'}
-      <section class="card" id="queue-panel" aria-label={t.queue}>
-        {#if player.queue.length === 0}
-          <p class="muted">{t.queueEmpty}</p>
-        {:else}
-          {#if player.queue.length >= SEARCH_FROM}
-            <div class="qsearch">
-              <input
-                class="search"
-                id="queue-search"
-                type="search"
-                placeholder={t.queueSearch}
-                aria-label={t.queueSearch}
-                bind:value={queueQuery}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' && shown[0]) void player.playAt(shown[0].i);
-                }}
-              />
-              {#if queueQuery.trim()}
-                <span class="muted qcount" id="queue-count" role="status"
-                  >{shown.length} / {player.queue.length}</span
+      {#if tab === 'queue'}
+        <section class="card" id="queue-panel" aria-label={t.queue}>
+          {#if player.queue.length === 0}
+            <p class="muted">{t.queueEmpty}</p>
+          {:else}
+            {#if player.queue.length >= SEARCH_FROM}
+              <div class="qsearch">
+                <input
+                  class="search"
+                  id="queue-search"
+                  type="search"
+                  placeholder={t.queueSearch}
+                  aria-label={t.queueSearch}
+                  bind:value={queueQuery}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter' && shown[0]) void player.playAt(shown[0].i);
+                  }}
+                />
+                {#if queueQuery.trim()}
+                  <span class="muted qcount" id="queue-count" role="status"
+                    >{shown.length} / {player.queue.length}</span
+                  >
+                {/if}
+              </div>
+            {/if}
+            {#if shown.length === 0}
+              <p class="muted" id="queue-noresult">{t.queueNoResult}</p>
+            {/if}
+            <ul class="queue" id="queue-list" bind:this={listEl}>
+              {#each shown as { item, i } (item.id)}
+                {@const current = i === player.queueIndex}
+                <li>
+                  <button
+                    type="button"
+                    class="row"
+                    class:current
+                    data-index={i}
+                    aria-current={current ? 'true' : undefined}
+                    onclick={() => player.playAt(i)}
+                  >
+                    <span class="idx" aria-hidden="true">
+                      {#if current && player.playing}
+                        <span class="bars"><i></i><i></i><i></i></span>
+                      {:else if current}
+                        <Icon name="play" size={18} />
+                      {:else}
+                        {i + 1}
+                      {/if}
+                    </span>
+                    <span class="txt">
+                      <span class="name">{item.title}</span>
+                      <span class="sub2"
+                        >{item.artist ??
+                          item.credit?.creator ??
+                          ''}{#if item.artist ?? item.credit?.creator}
+                          ·
+                        {/if}{formatDuration(item.duration)}</span
+                      >
+                    </span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      {:else}
+        <section class="card">
+          <div class="grid inset">
+            <Stepper
+              compact
+              label={t.tempo}
+              value={player.tempo}
+              min={0.25}
+              max={2}
+              step={0.05}
+              format={(v) => `${v.toFixed(2)}×`}
+              resetTo={1}
+              resetLabel={t.reset}
+              onchange={(v) => player.setTempo(v)}
+            />
+            <Stepper
+              compact
+              label={t.key}
+              hint={keyHint}
+              value={player.semitone}
+              min={-12}
+              max={12}
+              step={1}
+              format={(v) => (v > 0 ? `+${v}` : String(v))}
+              resetTo={0}
+              resetLabel={t.reset}
+              onchange={(v) => player.setSemitone(v)}
+            />
+          </div>
+
+          <div class="chips" role="group" aria-label={t.presets}>
+            {#each PRESETS as p (p)}
+              <button
+                type="button"
+                class="chip"
+                aria-pressed={Math.abs(player.tempo - p) < 0.001}
+                onclick={() => player.setTempo(p)}>{p}×</button
+              >
+            {/each}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="tools" role="group" aria-label="Alat latihan">
+            <button
+              type="button"
+              id="loop-a"
+              class:on={player.loopA !== null}
+              aria-label={t.loopA}
+              title={t.loopA}
+              onclick={() => player.setLoopA()}
+            >
+              <Icon name="loopA" />
+            </button>
+            <button
+              type="button"
+              id="loop-b"
+              class:on={player.loopB !== null}
+              aria-label={t.loopB}
+              title={t.loopB}
+              onclick={() => player.setLoopB()}
+            >
+              <Icon name="loopB" />
+            </button>
+            <button
+              type="button"
+              id="loop-clear"
+              aria-label={t.loopClear}
+              title={t.loopClear}
+              disabled={player.loopA === null && player.loopB === null}
+              onclick={() => player.clearLoop()}
+            >
+              <Icon name="loopClear" />
+            </button>
+            <button
+              type="button"
+              id="eq-toggle"
+              class:on={panel === 'eq'}
+              aria-pressed={panel === 'eq'}
+              aria-label={t.eqToggle}
+              title={t.eqToggle}
+              onclick={() => toggle('eq')}
+            >
+              <Icon name="eq" />
+            </button>
+            <button
+              type="button"
+              id="metro-toggle"
+              class:on={panel === 'metro' || player.metroOn}
+              aria-pressed={panel === 'metro'}
+              aria-label={t.metroToggle}
+              title={t.metroToggle}
+              onclick={() => toggle('metro')}
+            >
+              <Icon name="metronome" />
+            </button>
+            <button
+              type="button"
+              id="export-toggle"
+              class="export-toggle"
+              class:on={panel === 'export' || player.exportBusy}
+              aria-pressed={panel === 'export'}
+              aria-label={t.exportToggle}
+              title={t.exportToggle}
+              onclick={() => toggle('export')}
+            >
+              <Icon name="save" size={18} /><span>MP3</span>
+            </button>
+          </div>
+
+          {#if panel === 'export'}
+            <section class="panel" id="export-panel" aria-label={t.exportTitle}>
+              <p class="muted note">{t.exportNote}</p>
+              <label class="field">
+                <span>{t.exportName}</span>
+                <input
+                  type="text"
+                  id="export-name"
+                  value={exportName}
+                  disabled={player.exportBusy}
+                  oninput={(e) => {
+                    exportName = (e.currentTarget as HTMLInputElement).value;
+                    exportTouched = true;
+                  }}
+                />
+              </label>
+              <div class="field">
+                <span>{t.exportQuality}</span>
+                <div class="seg2">
+                  <button
+                    type="button"
+                    id="export-q-high"
+                    aria-pressed={player.exportQuality === 'high'}
+                    disabled={player.exportBusy}
+                    onclick={() => (player.exportQuality = 'high')}>{t.exportHigh}</button
+                  >
+                  <button
+                    type="button"
+                    id="export-q-fast"
+                    aria-pressed={player.exportQuality === 'fast'}
+                    disabled={player.exportBusy}
+                    onclick={() => (player.exportQuality = 'fast')}>{t.exportFast}</button
+                  >
+                </div>
+                <small class="muted">{t.exportQualityNote}</small>
+              </div>
+              {#if player.exportBusy}
+                <div class="export-progress" role="status" id="export-progress">
+                  <progress max="1" value={player.exportFraction}></progress>
+                  <span>{exportStageText} {Math.round(player.exportFraction * 100)}%</span>
+                </div>
+                <button type="button" id="export-cancel" onclick={() => player.cancelExport()}
+                  >{t.exportCancel}</button
+                >
+              {:else}
+                <button
+                  type="button"
+                  id="export-start"
+                  class="primary"
+                  onclick={() => void player.exportMp3(exportName)}>{t.exportStart}</button
                 >
               {/if}
-            </div>
-          {/if}
-          {#if shown.length === 0}
-            <p class="muted" id="queue-noresult">{t.queueNoResult}</p>
-          {/if}
-          <ul class="queue" id="queue-list" bind:this={listEl}>
-            {#each shown as { item, i } (item.id)}
-              {@const current = i === player.queueIndex}
-              <li>
-                <button
-                  type="button"
-                  class="row"
-                  class:current
-                  data-index={i}
-                  aria-current={current ? 'true' : undefined}
-                  onclick={() => player.playAt(i)}
+              {#if player.exportMessage}
+                <p
+                  class="muted note"
+                  class:bad={player.exportFailed}
+                  id="export-message"
+                  role="status"
                 >
-                  <span class="idx" aria-hidden="true">
-                    {#if current && player.playing}
-                      <span class="bars"><i></i><i></i><i></i></span>
-                    {:else if current}
-                      <Icon name="play" size={18} />
-                    {:else}
-                      {i + 1}
-                    {/if}
-                  </span>
-                  <span class="txt">
-                    <span class="name">{item.title}</span>
-                    <span class="sub2"
-                      >{item.artist ??
-                        item.credit?.creator ??
-                        ''}{#if item.artist ?? item.credit?.creator}
-                        ·
-                      {/if}{formatDuration(item.duration)}</span
+                  {player.exportMessage}
+                </p>
+              {/if}
+            </section>
+          {/if}
+
+          {#if panel === 'eq'}
+            <section class="panel" id="eq-panel" aria-label={t.eqToggle}>
+              <div class="eq">
+                {#each EQ_BAND_LABELS as band, i (band)}
+                  <div class="band">
+                    <span class="gain">{(player.eq[i] ?? 0) > 0 ? '+' : ''}{player.eq[i] ?? 0}</span
                     >
-                  </span>
+                    <input
+                      type="range"
+                      class="vslider"
+                      min="-12"
+                      max="12"
+                      step="1"
+                      value={player.eq[i] ?? 0}
+                      aria-label="{t.eqBand} {band}"
+                      oninput={(e) =>
+                        player.setEqBand(i, Number((e.currentTarget as HTMLInputElement).value))}
+                    />
+                    <span class="hz">{band}</span>
+                  </div>
+                {/each}
+                <button
+                  type="button"
+                  id="eq-reset"
+                  class="ghost eqreset"
+                  aria-label={t.eqReset}
+                  title={t.eqReset}
+                  onclick={() => player.resetEq()}
+                >
+                  <Icon name="reset" size={20} />
                 </button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
-    {:else}
-      <section class="card">
-        <div class="grid inset">
-          <Stepper
-            compact
-            label={t.tempo}
-            value={player.tempo}
-            min={0.25}
-            max={2}
-            step={0.05}
-            format={(v) => `${v.toFixed(2)}×`}
-            resetTo={1}
-            resetLabel={t.reset}
-            onchange={(v) => player.setTempo(v)}
-          />
-          <Stepper
-            compact
-            label={t.key}
-            hint={keyHint}
-            value={player.semitone}
-            min={-12}
-            max={12}
-            step={1}
-            format={(v) => (v > 0 ? `+${v}` : String(v))}
-            resetTo={0}
-            resetLabel={t.reset}
-            onchange={(v) => player.setSemitone(v)}
-          />
-        </div>
+              </div>
+            </section>
+          {/if}
 
-        <div class="chips" role="group" aria-label={t.presets}>
-          {#each PRESETS as p (p)}
-            <button
-              type="button"
-              class="chip"
-              aria-pressed={Math.abs(player.tempo - p) < 0.001}
-              onclick={() => player.setTempo(p)}>{p}×</button
+          {#if panel === 'metro'}
+            <section class="panel" id="metro-panel" aria-label={t.metroPanel}>
+              <div class="mrow">
+                <button
+                  type="button"
+                  id="metro-on"
+                  class:on={player.metroOn}
+                  aria-pressed={player.metroOn}
+                  aria-label={t.metroOn}
+                  title={t.metroOn}
+                  onclick={() => player.toggleMetronome()}
+                >
+                  <Icon name="metronome" />
+                </button>
+                <button
+                  type="button"
+                  id="count-in"
+                  class:on={player.countIn}
+                  aria-pressed={player.countIn}
+                  aria-label={t.countIn}
+                  title={t.countIn}
+                  onclick={() => player.setCountIn(!player.countIn)}>1 2 3 4</button
+                >
+              </div>
+              <div class="grid inset">
+                <Stepper
+                  compact
+                  label={t.bpm}
+                  value={player.bpm}
+                  min={30}
+                  max={240}
+                  step={1}
+                  format={(v) => String(v)}
+                  resetTo={100}
+                  resetLabel={t.reset}
+                  onchange={(v) => player.setBpm(v)}
+                />
+                <Stepper
+                  compact
+                  label={t.beats}
+                  value={player.beatsPerBar}
+                  min={1}
+                  max={12}
+                  step={1}
+                  format={(v) => String(v)}
+                  resetTo={4}
+                  resetLabel={t.reset}
+                  onchange={(v) => player.setBeatsPerBar(v)}
+                />
+              </div>
+            </section>
+          {/if}
+          <div class="bottom vol-row">
+            <span class="vol-icon" aria-hidden="true"><Icon name="volume" /></span>
+            <input
+              type="range"
+              id="volume"
+              aria-label={t.volume}
+              min="0"
+              max={VOLUME_MAX}
+              step="0.01"
+              value={player.volume}
+              oninput={(e) => player.setVolume(Number((e.currentTarget as HTMLInputElement).value))}
+            />
+            <span class="vol-pct" class:boost={player.volume > 1} id="volume-pct"
+              >{formatVolumePercent(player.volume)}</span
             >
-          {/each}
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="tools" role="group" aria-label="Alat latihan">
-          <button
-            type="button"
-            id="loop-a"
-            class:on={player.loopA !== null}
-            aria-label={t.loopA}
-            title={t.loopA}
-            onclick={() => player.setLoopA()}
-          >
-            <Icon name="loopA" />
-          </button>
-          <button
-            type="button"
-            id="loop-b"
-            class:on={player.loopB !== null}
-            aria-label={t.loopB}
-            title={t.loopB}
-            onclick={() => player.setLoopB()}
-          >
-            <Icon name="loopB" />
-          </button>
-          <button
-            type="button"
-            id="loop-clear"
-            aria-label={t.loopClear}
-            title={t.loopClear}
-            disabled={player.loopA === null && player.loopB === null}
-            onclick={() => player.clearLoop()}
-          >
-            <Icon name="loopClear" />
-          </button>
-          <button
-            type="button"
-            id="eq-toggle"
-            class:on={panel === 'eq'}
-            aria-pressed={panel === 'eq'}
-            aria-label={t.eqToggle}
-            title={t.eqToggle}
-            onclick={() => toggle('eq')}
-          >
-            <Icon name="eq" />
-          </button>
-          <button
-            type="button"
-            id="metro-toggle"
-            class:on={panel === 'metro' || player.metroOn}
-            aria-pressed={panel === 'metro'}
-            aria-label={t.metroToggle}
-            title={t.metroToggle}
-            onclick={() => toggle('metro')}
-          >
-            <Icon name="metronome" />
-          </button>
-          <button
-            type="button"
-            id="export-toggle"
-            class="export-toggle"
-            class:on={panel === 'export' || player.exportBusy}
-            aria-pressed={panel === 'export'}
-            aria-label={t.exportToggle}
-            title={t.exportToggle}
-            onclick={() => toggle('export')}
-          >
-            <Icon name="save" size={18} /><span>MP3</span>
-          </button>
-        </div>
-
-        {#if panel === 'export'}
-          <section class="panel" id="export-panel" aria-label={t.exportTitle}>
-            <p class="muted note">{t.exportNote}</p>
-            <label class="field">
-              <span>{t.exportName}</span>
-              <input
-                type="text"
-                id="export-name"
-                value={exportName}
-                disabled={player.exportBusy}
-                oninput={(e) => {
-                  exportName = (e.currentTarget as HTMLInputElement).value;
-                  exportTouched = true;
-                }}
-              />
-            </label>
-            <div class="field">
-              <span>{t.exportQuality}</span>
-              <div class="seg2">
-                <button
-                  type="button"
-                  id="export-q-high"
-                  aria-pressed={player.exportQuality === 'high'}
-                  disabled={player.exportBusy}
-                  onclick={() => (player.exportQuality = 'high')}>{t.exportHigh}</button
-                >
-                <button
-                  type="button"
-                  id="export-q-fast"
-                  aria-pressed={player.exportQuality === 'fast'}
-                  disabled={player.exportBusy}
-                  onclick={() => (player.exportQuality = 'fast')}>{t.exportFast}</button
-                >
-              </div>
-              <small class="muted">{t.exportQualityNote}</small>
-            </div>
-            {#if player.exportBusy}
-              <div class="export-progress" role="status" id="export-progress">
-                <progress max="1" value={player.exportFraction}></progress>
-                <span>{exportStageText} {Math.round(player.exportFraction * 100)}%</span>
-              </div>
-              <button type="button" id="export-cancel" onclick={() => player.cancelExport()}
-                >{t.exportCancel}</button
-              >
-            {:else}
+            {#if player.volume > 1}
               <button
                 type="button"
-                id="export-start"
-                class="primary"
-                onclick={() => void player.exportMp3(exportName)}>{t.exportStart}</button
+                id="volume-info"
+                class="ghost boost-info"
+                aria-expanded={boostInfoOpen}
+                aria-label={t.volumeBoostInfo}
+                onclick={() => (boostInfoOpen = !boostInfoOpen)}
               >
-            {/if}
-            {#if player.exportMessage}
-              <p
-                class="muted note"
-                class:bad={player.exportFailed}
-                id="export-message"
-                role="status"
-              >
-                {player.exportMessage}
-              </p>
-            {/if}
-          </section>
-        {/if}
-
-        {#if panel === 'eq'}
-          <section class="panel" id="eq-panel" aria-label={t.eqToggle}>
-            <div class="eq">
-              {#each EQ_BAND_LABELS as band, i (band)}
-                <div class="band">
-                  <span class="gain">{(player.eq[i] ?? 0) > 0 ? '+' : ''}{player.eq[i] ?? 0}</span>
-                  <input
-                    type="range"
-                    class="vslider"
-                    min="-12"
-                    max="12"
-                    step="1"
-                    value={player.eq[i] ?? 0}
-                    aria-label="{t.eqBand} {band}"
-                    oninput={(e) =>
-                      player.setEqBand(i, Number((e.currentTarget as HTMLInputElement).value))}
-                  />
-                  <span class="hz">{band}</span>
-                </div>
-              {/each}
-              <button
-                type="button"
-                id="eq-reset"
-                class="ghost eqreset"
-                aria-label={t.eqReset}
-                title={t.eqReset}
-                onclick={() => player.resetEq()}
-              >
-                <Icon name="reset" size={20} />
+                <Icon name="info" size={20} />
               </button>
-            </div>
-          </section>
-        {/if}
-
-        {#if panel === 'metro'}
-          <section class="panel" id="metro-panel" aria-label={t.metroPanel}>
-            <div class="mrow">
-              <button
-                type="button"
-                id="metro-on"
-                class:on={player.metroOn}
-                aria-pressed={player.metroOn}
-                aria-label={t.metroOn}
-                title={t.metroOn}
-                onclick={() => player.toggleMetronome()}
-              >
-                <Icon name="metronome" />
-              </button>
-              <button
-                type="button"
-                id="count-in"
-                class:on={player.countIn}
-                aria-pressed={player.countIn}
-                aria-label={t.countIn}
-                title={t.countIn}
-                onclick={() => player.setCountIn(!player.countIn)}>1 2 3 4</button
-              >
-            </div>
-            <div class="grid inset">
-              <Stepper
-                compact
-                label={t.bpm}
-                value={player.bpm}
-                min={30}
-                max={240}
-                step={1}
-                format={(v) => String(v)}
-                resetTo={100}
-                resetLabel={t.reset}
-                onchange={(v) => player.setBpm(v)}
-              />
-              <Stepper
-                compact
-                label={t.beats}
-                value={player.beatsPerBar}
-                min={1}
-                max={12}
-                step={1}
-                format={(v) => String(v)}
-                resetTo={4}
-                resetLabel={t.reset}
-                onchange={(v) => player.setBeatsPerBar(v)}
-              />
-            </div>
-          </section>
-        {/if}
-        <div class="bottom vol-row">
-          <span class="vol-icon" aria-hidden="true"><Icon name="volume" /></span>
-          <input
-            type="range"
-            id="volume"
-            aria-label={t.volume}
-            min="0"
-            max={VOLUME_MAX}
-            step="0.01"
-            value={player.volume}
-            oninput={(e) => player.setVolume(Number((e.currentTarget as HTMLInputElement).value))}
-          />
-          <span class="vol-pct" class:boost={player.volume > 1} id="volume-pct"
-            >{formatVolumePercent(player.volume)}</span
-          >
-          {#if player.volume > 1}
+            {/if}
+          </div>
+          {#if player.volume > 1 && boostInfoOpen}
+            <p class="muted note" id="volume-boost">{t.volumeBoost}</p>
+          {/if}
+          <div class="bottom mo-row">
             <button
               type="button"
-              id="volume-info"
-              class="ghost boost-info"
-              aria-expanded={boostInfoOpen}
-              aria-label={t.volumeBoostInfo}
-              onclick={() => (boostInfoOpen = !boostInfoOpen)}
+              id="mo"
+              class="mo-toggle"
+              class:on={player.minusOne}
+              aria-pressed={player.minusOne}
+              aria-label={t.minusOneToggle}
+              title={t.minusOneToggle}
+              onclick={() => player.setMinusOne(!player.minusOne)}
+            >
+              <Icon name="mic" />
+              <span class="mo-text">
+                <strong>{t.minusOne}</strong>
+                <small>{t.minusOneHint}</small>
+              </span>
+              <span class="mo-state" id="mo-state">{player.minusOne ? t.on : t.off}</span>
+            </button>
+            <button
+              type="button"
+              id="mo-info"
+              class="ghost"
+              aria-expanded={infoOpen}
+              aria-label={t.minusOneInfo}
+              onclick={() => (infoOpen = !infoOpen)}
             >
               <Icon name="info" size={20} />
             </button>
-          {/if}
-        </div>
-        {#if player.volume > 1 && boostInfoOpen}
-          <p class="muted note" id="volume-boost">{t.volumeBoost}</p>
-        {/if}
-        <div class="bottom mo-row">
-          <button
-            type="button"
-            id="mo"
-            class="mo-toggle"
-            class:on={player.minusOne}
-            aria-pressed={player.minusOne}
-            aria-label={t.minusOneToggle}
-            title={t.minusOneToggle}
-            onclick={() => player.setMinusOne(!player.minusOne)}
-          >
-            <Icon name="mic" />
-            <span class="mo-text">
-              <strong>{t.minusOne}</strong>
-              <small>{t.minusOneHint}</small>
-            </span>
-            <span class="mo-state" id="mo-state">{player.minusOne ? t.on : t.off}</span>
-          </button>
-          <button
-            type="button"
-            id="mo-info"
-            class="ghost"
-            aria-expanded={infoOpen}
-            aria-label={t.minusOneInfo}
-            onclick={() => (infoOpen = !infoOpen)}
-          >
-            <Icon name="info" size={20} />
-          </button>
-        </div>
-        {#if player.minusOne}
-          <section class="panel" id="mo-panel" aria-label={t.moModes}>
-            <div class="modes" role="group" aria-label={t.moModes}>
-              {#each MODES as m (m.key)}
-                <button
-                  type="button"
-                  id="mo-mode-{m.key}"
-                  aria-pressed={player.moParams.mode === m.key}
-                  onclick={() => player.setMinusOneParams({ mode: m.key })}>{m.label}</button
-                >
-              {/each}
-            </div>
-            <p class="muted" id="mo-hint">{hint}</p>
-            <label class="slider">
-              <span>{t.moStrength}</span>
-              <input
-                type="range"
-                id="mo-strength"
-                min="0"
-                max="100"
-                step="5"
-                value={Math.round(player.moParams.strength * 100)}
-                oninput={(e) =>
-                  player.setMinusOneParams({
-                    strength: Number((e.currentTarget as HTMLInputElement).value) / 100,
-                  })}
-              />
-              <output>{Math.round(player.moParams.strength * 100)}%</output>
-            </label>
-            {#if player.moParams.mode === 'bass'}
+          </div>
+          {#if player.minusOne}
+            <section class="panel" id="mo-panel" aria-label={t.moModes}>
+              <div class="modes" role="group" aria-label={t.moModes}>
+                {#each MODES as m (m.key)}
+                  <button
+                    type="button"
+                    id="mo-mode-{m.key}"
+                    aria-pressed={player.moParams.mode === m.key}
+                    onclick={() => player.setMinusOneParams({ mode: m.key })}>{m.label}</button
+                  >
+                {/each}
+              </div>
+              <p class="muted" id="mo-hint">{hint}</p>
               <label class="slider">
-                <span>{t.moCutoff}</span>
+                <span>{t.moStrength}</span>
                 <input
                   type="range"
-                  id="mo-cutoff"
-                  min="80"
-                  max="300"
-                  step="10"
-                  value={player.moParams.cutoff}
-                  oninput={(e) =>
-                    player.setMinusOneParams({
-                      cutoff: Number((e.currentTarget as HTMLInputElement).value),
-                    })}
-                />
-                <output>{player.moParams.cutoff} Hz</output>
-              </label>
-            {/if}
-            {#if player.moParams.mode === 'focus'}
-              <label class="slider">
-                <span>{t.moWidth}</span>
-                <input
-                  type="range"
-                  id="mo-width"
+                  id="mo-strength"
                   min="0"
                   max="100"
                   step="5"
-                  value={Math.round(player.moParams.width * 100)}
+                  value={Math.round(player.moParams.strength * 100)}
                   oninput={(e) =>
                     player.setMinusOneParams({
-                      width: Number((e.currentTarget as HTMLInputElement).value) / 100,
+                      strength: Number((e.currentTarget as HTMLInputElement).value) / 100,
                     })}
                 />
-                <output>{Math.round(player.moParams.width * 100)}%</output>
+                <output>{Math.round(player.moParams.strength * 100)}%</output>
               </label>
-            {/if}
-          </section>
-        {/if}
-        {#if infoOpen}
-          <p class="muted note" id="mo-note">{t.minusOneNotes}</p>
-        {/if}
-      </section>
-    {/if}
+              {#if player.moParams.mode === 'bass'}
+                <label class="slider">
+                  <span>{t.moCutoff}</span>
+                  <input
+                    type="range"
+                    id="mo-cutoff"
+                    min="80"
+                    max="300"
+                    step="10"
+                    value={player.moParams.cutoff}
+                    oninput={(e) =>
+                      player.setMinusOneParams({
+                        cutoff: Number((e.currentTarget as HTMLInputElement).value),
+                      })}
+                  />
+                  <output>{player.moParams.cutoff} Hz</output>
+                </label>
+              {/if}
+              {#if player.moParams.mode === 'focus'}
+                <label class="slider">
+                  <span>{t.moWidth}</span>
+                  <input
+                    type="range"
+                    id="mo-width"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={Math.round(player.moParams.width * 100)}
+                    oninput={(e) =>
+                      player.setMinusOneParams({
+                        width: Number((e.currentTarget as HTMLInputElement).value) / 100,
+                      })}
+                  />
+                  <output>{Math.round(player.moParams.width * 100)}%</output>
+                </label>
+              {/if}
+            </section>
+          {/if}
+          {#if infoOpen}
+            <p class="muted note" id="mo-note">{t.minusOneNotes}</p>
+          {/if}
+        </section>
+      {/if}
+    </div>
   {/if}
 </section>
 
@@ -863,6 +868,79 @@
   }
   .error {
     color: var(--bad);
+  }
+
+  /* Portrait: one column, the two groups add nothing to the layout. */
+  .left,
+  .side {
+    display: contents;
+  }
+
+  /* Phone held sideways: transport and waveform on the left, queue / practice on the right. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .screen {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      column-gap: 16px;
+      row-gap: 10px;
+      align-items: start;
+    }
+    .screen > :global(.error),
+    .screen > :global(.muted),
+    .screen > .empty {
+      grid-column: 1 / -1;
+    }
+    .left {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      min-width: 0;
+    }
+    .side {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      min-width: 0;
+      position: sticky;
+      top: 0;
+      max-height: calc(100dvh - 24px - var(--sat) - var(--sab));
+      overflow-y: auto;
+    }
+    .now {
+      grid-template-columns: 64px 1fr;
+      gap: 12px;
+      padding: 8px 10px;
+    }
+    .cover {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+    }
+    .empty {
+      padding: 8px 0;
+    }
+    .deck {
+      gap: 6px;
+    }
+    .round {
+      width: 46px;
+      height: 46px;
+    }
+    .round.big {
+      width: 58px;
+      height: 58px;
+    }
+    .sub button {
+      min-height: 34px;
+    }
+    .modehint {
+      display: none;
+    }
+    .badges {
+      margin-top: 0;
+    }
+    .queue {
+      max-height: max(150px, calc(100dvh - 200px - var(--sat) - var(--sab))) !important;
+    }
   }
 
   /* empty state */

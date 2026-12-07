@@ -6,6 +6,8 @@
   import type { Player } from './player.svelte';
   import type { DeviceMusic } from './device.svelte';
   import DeviceMusicScreen from './DeviceMusicScreen.svelte';
+  import PlaylistScreen from './PlaylistScreen.svelte';
+  import Sheet from './Sheet.svelte';
   import { native } from './native';
   import { personalSourceLabel } from '@personal';
 
@@ -15,7 +17,10 @@
     onplay: () => void;
   }
   let { player, device, onplay }: Props = $props();
-  let view = $state<'library' | 'device'>('library');
+  let view = $state<'library' | 'playlist' | 'device'>('library');
+  const pt = id.playlist;
+  /** Song waiting for a playlist choice (the "+" button of a row). */
+  let toAdd = $state<SongMeta | null>(null);
   const t = id.library;
 
   let query = $state('');
@@ -66,30 +71,45 @@
   async function remove(song: SongMeta) {
     if (confirm(t.removeConfirm)) await player.remove(song);
   }
+
+  async function addToNew(song: SongMeta) {
+    const name = prompt(pt.namePrompt, '');
+    if (name === null) return;
+    await player.createPlaylist(name, [song.id]);
+    toAdd = null;
+  }
 </script>
 
 <section class="screen">
   <h1>{t.title}</h1>
 
-  {#if native}
-    <div class="views" role="group" aria-label={t.title}>
-      <button
-        type="button"
-        id="view-library"
-        aria-pressed={view === 'library'}
-        onclick={() => (view = 'library')}>{t.title}</button
-      >
+  <div class="views" class:three={native} role="group" aria-label={t.title}>
+    <button
+      type="button"
+      id="view-library"
+      aria-pressed={view === 'library'}
+      onclick={() => (view = 'library')}>{t.title}</button
+    >
+    <button
+      type="button"
+      id="view-playlist"
+      aria-pressed={view === 'playlist'}
+      onclick={() => (view = 'playlist')}>{pt.tab}</button
+    >
+    {#if native}
       <button
         type="button"
         id="view-device"
         aria-pressed={view === 'device'}
         onclick={() => (view = 'device')}>{id.device.tab}</button
       >
-    </div>
-  {/if}
+    {/if}
+  </div>
 
   {#if native && view === 'device'}
     <DeviceMusicScreen {player} {device} {onplay} />
+  {:else if view === 'playlist'}
+    <PlaylistScreen {player} {onplay} />
   {:else if !player.storageOk}
     <p class="error">{t.storageUnsupported}</p>
   {:else}
@@ -146,6 +166,12 @@
                 {#if player.current?.id === song.id}· {t.now}{/if}
               </span>
             </button>
+            <button
+              type="button"
+              class="addpl"
+              aria-label="{pt.addTo}: {song.title}"
+              onclick={() => (toAdd = song)}>＋</button
+            >
             <button type="button" aria-label="{t.rename}: {song.title}" onclick={() => rename(song)}
               >✎</button
             >
@@ -158,6 +184,29 @@
     {/if}
   {/if}
 </section>
+
+{#if toAdd}
+  {@const song = toAdd}
+  <Sheet title="{pt.addToTitle}: {song.title}" onclose={() => (toAdd = null)}>
+    {#each player.playlists as pl (pl.id)}
+      {@const has = pl.songIds.includes(song.id)}
+      <button
+        type="button"
+        class="plpick"
+        disabled={has}
+        onclick={async () => {
+          await player.addToPlaylist(pl, [song.id]);
+          toAdd = null;
+        }}
+      >
+        <span>{pl.name}</span>
+        {#if has}<small>{pt.inPlaylist}</small>{/if}
+      </button>
+    {/each}
+    <button type="button" class="primary" onclick={() => addToNew(song)}>＋ {pt.new}</button>
+    <button type="button" onclick={() => (toAdd = null)}>{t.cancel}</button>
+  </Sheet>
+{/if}
 
 <style>
   .screen {
@@ -182,6 +231,19 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
+  }
+  .views.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .plpick {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+  .plpick small {
+    color: var(--muted);
   }
   .bar {
     display: grid;
@@ -224,7 +286,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: 1fr var(--tap) var(--tap);
+    grid-template-columns: 1fr var(--tap) var(--tap) var(--tap);
     gap: 6px;
     background: var(--panel);
     border-radius: var(--radius);

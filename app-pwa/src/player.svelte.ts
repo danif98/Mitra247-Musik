@@ -55,6 +55,12 @@ import {
   storageSupported,
   type RubberBandEngine,
   type SongMeta,
+  type Playlist,
+  newPlaylist,
+  withSongs,
+  withoutSong,
+  movedSong,
+  playlistSongs,
 } from '@musik/core';
 import { engineAssets } from '@musik/core/audio/assets';
 import { id } from '@musik/ui';
@@ -171,6 +177,8 @@ export class Player {
   readonly log = new DiagLog();
 
   songs = $state<SongMeta[]>([]);
+  /** Playlists (lists of library song ids), newest first. */
+  playlists = $state<Playlist[]>([]);
   current = $state<SongMeta | null>(null);
   /** Playback queue (library order, or the files picked with "Buka & putar") and the current index. */
   queue = $state<SongMeta[]>([]);
@@ -384,6 +392,7 @@ export class Player {
     if (!this.storageOk) return;
     try {
       this.songs = sortSongs(await this.store.list());
+      this.playlists = (await this.store.listPlaylists()).sort((a, b) => b.updatedAt - a.updatedAt);
     } catch {
       this.error = id.library.storageError;
     }
@@ -414,6 +423,59 @@ export class Player {
     if (at < 0) this.queue = [song];
     this.queueIndex = at < 0 ? 0 : at;
     await this.load(song, autoplay);
+  }
+
+  /** Play a song of a playlist; the queue becomes that playlist in its order. */
+  async selectFromPlaylist(pl: Playlist, song: SongMeta, autoplay = true): Promise<void> {
+    const list = playlistSongs(pl, this.songs);
+    const at = list.findIndex((s) => s.id === song.id);
+    if (at < 0) return this.select(song, autoplay);
+    this.shuffled = null;
+    this.queueLabel = pl.name;
+    this.queue = list;
+    this.queueIndex = at;
+    await this.load(song, autoplay);
+  }
+
+  async createPlaylist(name: string, songIds: string[] = []): Promise<Playlist> {
+    const pl = withSongs(newPlaylist(name, crypto.randomUUID()), songIds);
+    await this.store.savePlaylist(pl);
+    await this.refresh();
+    this.log.event('playlist:create', { songs: pl.songIds.length });
+    return pl;
+  }
+
+  async renamePlaylist(pl: Playlist, name: string): Promise<void> {
+    const next = { ...pl, name: name.trim() || pl.name, updatedAt: Date.now() };
+    await this.store.savePlaylist(next);
+    await this.refresh();
+  }
+
+  async deletePlaylist(pl: Playlist): Promise<void> {
+    await this.store.deletePlaylist(pl.id);
+    await this.refresh();
+  }
+
+  async addToPlaylist(pl: Playlist, songIds: string[]): Promise<void> {
+    const next = withSongs(pl, songIds);
+    if (next === pl) return;
+    await this.store.savePlaylist(next);
+    await this.refresh();
+  }
+
+  async moveInPlaylist(pl: Playlist, songId: string, delta: -1 | 1): Promise<void> {
+    const next = movedSong(pl, songId, delta);
+    if (next === pl) return;
+    await this.store.savePlaylist(next);
+    await this.refresh();
+  }
+
+  /** Take a song off a playlist. The song stays in the library and on storage. */
+  async removeFromPlaylist(pl: Playlist, song: SongMeta): Promise<void> {
+    const next = withoutSong(pl, song.id);
+    if (next === pl) return;
+    await this.store.savePlaylist(next);
+    await this.refresh();
   }
 
   /**
