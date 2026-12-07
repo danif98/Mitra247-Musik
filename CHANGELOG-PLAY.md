@@ -2,6 +2,13 @@
 
 Riwayat perubahan yang ditampilkan di layar Setelan, Tentang, pada edisi Google Play. Berkas ini ditulis terpisah dari `CHANGELOG.md` dan tidak memuat fitur edisi pribadi. Tiap entri memakai format `## <versi> (<tanggal>)`.
 
+## 0.7.0 (2026-12-07)
+
+- **Playlist**: tab baru di Library untuk membuat playlist, mengganti namanya langsung di judul, menambah lagu dari Library atau dari penyimpanan HP, mengurutkan lagu (nomor urut tampil), memutar semua atau acak. Library tidak berubah.
+- **Hapus lagu dengan pilihan**: tombol hapus menawarkan "Hapus dari playlist saja" atau "Hapus dari playlist, Library dan File". Sebelumnya file ikut terhapus tanpa pilihan.
+- **Tampilan landscape**: tab navigasi pindah ke sisi kiri, layar Putar dua kolom (kontrol di kiri, antrean/latihan di kanan), dan aplikasi tidak lagi dikunci potret.
+- **Tombol back HP** kembali ke layar sebelumnya (dialog, playlist, tab); aplikasi baru menutup dengan menekan back dua kali.
+
 ## 0.6.2 (2026-11-27)
 
 - **Cari di antrean**: kolom pencarian di atas daftar antrean (muncul untuk 6 lagu atau lebih). Enter memutar hasil pertama.

@@ -1,0 +1,4 @@
+• Playlists: create, name, reorder and play your song collections
+• Delete with a choice: from the playlist only, or from playlist, Library and file
+• Proper landscape layout
+• The back button returns to the previous screen; press twice to exit

@@ -2,6 +2,13 @@
 
 Satu pengguna, tanpa rilis publik; versi dipakai untuk tag repo deploy (`v<versi>`) dan rollback.
 
+## 0.7.0 (2026-12-07)
+
+- **Playlist**: tab baru di Library untuk membuat playlist, mengganti namanya langsung di judul, menambah lagu dari Library atau dari penyimpanan HP, mengurutkan lagu (nomor urut tampil), memutar semua atau acak. Library tidak berubah.
+- **Hapus lagu dengan pilihan**: tombol hapus menawarkan "Hapus dari playlist saja" atau "Hapus dari playlist, Library dan File". Sebelumnya file ikut terhapus tanpa pilihan.
+- **Tampilan landscape**: tab navigasi pindah ke sisi kiri, layar Putar dua kolom (kontrol di kiri, antrean/latihan di kanan), dan aplikasi tidak lagi dikunci potret.
+- **Tombol back HP** kembali ke layar sebelumnya (dialog, playlist, tab); aplikasi baru menutup dengan menekan back dua kali.
+
 ## 0.6.6 (2026-12-02)
 
 - Perbaikan 0.6.5: item antrean YouTube dibuat tanpa id awal (`tried` kosong), sehingga `nativeAdd` tidak menemukan item dan tidak pernah memanggil `ytQueueAdd`; semua item tetap "Menunggu".

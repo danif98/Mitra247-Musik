@@ -1,0 +1,4 @@
+• Playlist: buat, beri nama, urutkan, dan putar koleksi lagu
+• Hapus lagu dengan pilihan: dari playlist saja, atau dari playlist, Library dan file
+• Tampilan landscape yang benar
+• Tombol back kembali ke layar sebelumnya; tekan dua kali untuk keluar
