@@ -1,0 +1,1 @@
+• Playlists: fixed renaming a playlist not being saved

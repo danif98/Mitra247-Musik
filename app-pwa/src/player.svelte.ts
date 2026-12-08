@@ -446,7 +446,13 @@ export class Player {
   }
 
   async renamePlaylist(pl: Playlist, name: string): Promise<void> {
-    const next = { ...pl, name: name.trim() || pl.name, updatedAt: Date.now() };
+    // pl may be a reactive proxy: copy songIds so IndexedDB can clone the record.
+    const next = {
+      ...pl,
+      songIds: [...pl.songIds],
+      name: name.trim() || pl.name,
+      updatedAt: Date.now(),
+    };
     await this.store.savePlaylist(next);
     await this.refresh();
   }

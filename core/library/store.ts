@@ -197,7 +197,12 @@ export class LibraryStore {
 
   async savePlaylist(pl: Playlist): Promise<void> {
     const db = await this.db();
-    await req(db.transaction(PLAYLISTS, 'readwrite').objectStore(PLAYLISTS).put(pl));
+    await req(
+      db
+        .transaction(PLAYLISTS, 'readwrite')
+        .objectStore(PLAYLISTS)
+        .put({ ...pl, songIds: [...pl.songIds] }),
+    );
   }
 
   async deletePlaylist(id: string): Promise<void> {
