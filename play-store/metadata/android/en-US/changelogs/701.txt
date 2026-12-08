@@ -1,0 +1,1 @@
+• Playlists: renaming a playlist now has a Save button and is saved automatically when you leave

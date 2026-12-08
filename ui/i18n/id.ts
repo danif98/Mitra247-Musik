@@ -151,6 +151,7 @@ export const id = {
     namePrompt: 'Nama playlist',
     defaultName: 'Playlist',
     nameLabel: 'Nama playlist (ketuk untuk mengubah)',
+    saveName: 'Simpan nama',
     fromPhone: 'Ambil dari penyimpanan HP',
     importing: 'Menambahkan',
     imported: 'lagu ditambahkan ke playlist',

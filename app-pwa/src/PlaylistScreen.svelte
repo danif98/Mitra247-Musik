@@ -33,7 +33,7 @@
   $effect(() => {
     if (openId === null) return;
     return pushBack(() => {
-      openId = null;
+      void closeOpen();
     });
   });
 
@@ -45,11 +45,23 @@
     titleEl?.select();
   }
 
-  async function rename(pl: Playlist, e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const name = input.value.trim();
-    if (!name) input.value = pl.name;
-    else if (name !== pl.name) await player.renamePlaylist(pl, name);
+  /** Text currently typed in the title box; null while it matches the saved name. */
+  let draft = $state<string | null>(null);
+  const dirty = $derived(
+    open !== null && draft !== null && draft.trim() !== '' && draft.trim() !== open.name,
+  );
+
+  async function saveName() {
+    if (!open || draft === null) return;
+    const name = draft.trim();
+    draft = null;
+    if (name && name !== open.name) await player.renamePlaylist(open, name);
+  }
+
+  /** Leave the open playlist, keeping a name that was typed but not yet saved. */
+  async function closeOpen() {
+    await saveName();
+    openId = null;
   }
 
   /** Songs from the phone storage: copied into the Library, then put on this playlist. */
@@ -140,20 +152,27 @@
 {:else}
   <div class="wrap">
     <div class="head">
-      <button type="button" class="back" aria-label={t.back} onclick={() => (openId = null)}
-        >←</button
-      >
+      <button type="button" class="back" aria-label={t.back} onclick={closeOpen}>←</button>
       <input
         class="title"
         id="playlist-title"
         type="text"
-        value={open.name}
+        value={draft ?? open.name}
         aria-label={t.nameLabel}
         enterkeyhint="done"
         bind:this={titleEl}
-        onchange={(e) => rename(open, e)}
+        oninput={(e) => (draft = e.currentTarget.value)}
+        onblur={saveName}
         onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
+      {#if dirty}
+        <button
+          type="button"
+          class="savename"
+          onmousedown={(e) => e.preventDefault()}
+          onclick={saveName}>{t.saveName}</button
+        >
+      {/if}
     </div>
     <div class="actions">
       <button
@@ -320,9 +339,19 @@
   }
   .head {
     display: grid;
-    grid-template-columns: var(--tap) 1fr;
+    grid-template-columns: var(--tap) 1fr auto;
     align-items: center;
     gap: 8px;
+  }
+  .savename {
+    min-height: var(--tap);
+    padding: 0 14px;
+    border-radius: var(--radius);
+    border: 0;
+    background: var(--accent);
+    color: var(--bg, #000);
+    font: inherit;
+    font-weight: 700;
   }
   .title {
     min-width: 0;

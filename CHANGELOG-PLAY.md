@@ -2,6 +2,10 @@
 
 Riwayat perubahan yang ditampilkan di layar Setelan, Tentang, pada edisi Google Play. Berkas ini ditulis terpisah dari `CHANGELOG.md` dan tidak memuat fitur edisi pribadi. Tiap entri memakai format `## <versi> (<tanggal>)`.
 
+## 0.7.1 (2026-12-08)
+
+- **Playlist**: nama playlist kini punya tombol "Simpan nama" dan otomatis tersimpan saat keluar dari playlist atau menutup keyboard. Sebelumnya nama baru hilang kalau playlist ditutup dengan tombol back.
+
 ## 0.7.0 (2026-12-07)
 
 - **Playlist**: tab baru di Library untuk membuat playlist, mengganti namanya langsung di judul, menambah lagu dari Library atau dari penyimpanan HP, mengurutkan lagu (nomor urut tampil), memutar semua atau acak. Library tidak berubah.
