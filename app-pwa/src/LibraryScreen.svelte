@@ -1,12 +1,19 @@
 <script lang="ts">
   import { id } from '@musik/ui';
-  import { formatBytes, formatDuration, isSupportedAudio, matchesQuery } from '@musik/core';
+  import {
+    AUDIO_ACCEPT,
+    formatBytes,
+    formatDuration,
+    isSupportedAudio,
+    matchesQuery,
+  } from '@musik/core';
   import type { Playlist, SongMeta } from '@musik/core';
   import Icon from '@musik/ui/components/Icon.svelte';
   import type { Player } from './player.svelte';
   import type { DeviceMusic } from './device.svelte';
   import DeviceMusicScreen from './DeviceMusicScreen.svelte';
   import PlaylistScreen from './PlaylistScreen.svelte';
+  import SearchSort from './SearchSort.svelte';
   import Sheet from './Sheet.svelte';
   import { pushBack } from './back';
   import { native } from './native';
@@ -28,7 +35,26 @@
   let message = $state('');
   let busy = $state(false);
 
-  const visible = $derived(player.songs.filter((s) => matchesQuery(s, query)));
+  // Default = newest first, the order the list always had.
+  let sortKey = $state<'name' | 'date' | 'size'>('date');
+  let sortDir = $state<'asc' | 'desc'>('desc');
+
+  const visible = $derived.by(() => {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const byName = (a: SongMeta, b: SongMeta) =>
+      a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
+    return player.songs
+      .filter((s) => matchesQuery(s, query))
+      .sort((a, b) => {
+        const d =
+          sortKey === 'name'
+            ? byName(a, b)
+            : sortKey === 'size'
+              ? a.size - b.size
+              : a.addedAt - b.addedAt;
+        return d !== 0 ? d * dir : byName(a, b);
+      });
+  });
 
   async function onFiles(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -135,7 +161,7 @@
         <input
           type="file"
           id="add-files"
-          accept="audio/*,.flac,.m4a,.opus"
+          accept={AUDIO_ACCEPT}
           multiple
           onchange={onFiles}
           disabled={busy}
@@ -144,22 +170,10 @@
       <label class="btn file">
         <Icon name="folder" size={20} />
         {t.openPlay}
-        <input
-          type="file"
-          id="open-play"
-          accept="audio/*,.flac,.m4a,.opus"
-          multiple
-          onchange={onOpenPlay}
-        />
+        <input type="file" id="open-play" accept={AUDIO_ACCEPT} multiple onchange={onOpenPlay} />
       </label>
     </div>
-    <input
-      class="search"
-      type="search"
-      placeholder={t.search}
-      aria-label={t.search}
-      bind:value={query}
-    />
+    <SearchSort idBase="lib" placeholder={t.search} bind:query bind:sortKey bind:sortDir />
     <p class="muted" id="lib-message" role="status">{message}</p>
 
     {#if player.songs.length === 0}
@@ -313,15 +327,6 @@
     inset: 0;
     opacity: 0;
     cursor: pointer;
-  }
-  .search {
-    min-height: var(--tap);
-    padding: 0 12px;
-    border-radius: var(--radius);
-    border: 1px solid var(--panel-2);
-    background: var(--panel);
-    color: var(--fg);
-    font: inherit;
   }
   .empty {
     padding: 32px 0;

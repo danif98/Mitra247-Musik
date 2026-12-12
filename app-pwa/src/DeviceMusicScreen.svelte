@@ -5,6 +5,7 @@
   import type { DeviceMusic } from './device.svelte';
   import type { NativeSong } from './native';
   import type { Player } from './player.svelte';
+  import SearchSort from './SearchSort.svelte';
 
   interface Props {
     player: Player;
@@ -37,7 +38,11 @@
       {#if song.artist}{song.artist} ·
       {/if}{formatDuration(song.durationMs / 1000)} · {formatBytes(
         song.size,
-      )}{#if device.opening === song.id}
+      )}{#if device.sortKey === 'date' && song.dateModified}
+        {' · ' +
+          new Date(
+            song.dateModified * 1000,
+          ).toLocaleDateString()}{/if}{#if device.opening === song.id}
         · {t.opening}{/if}
     </span>
   </button>
@@ -69,18 +74,17 @@
     ↻ {device.loading ? t.loading : t.refresh}
   </button>
 
-  {#if device.mode === 'all'}
-    <input
-      class="search"
-      type="search"
-      placeholder={t.search}
-      aria-label={t.search}
-      bind:value={device.query}
-    />
-  {/if}
+  <SearchSort
+    idBase="device"
+    placeholder={device.mode === 'all' ? t.search : t.searchHere}
+    bind:query={device.query}
+    bind:sortKey={device.sortKey}
+    bind:sortDir={device.sortDir}
+  />
   <p class="muted" role="status" id="device-message">
     {#if device.loading}{t.loading}{:else if device.hidden > 0}{device.hidden}
-      {t.hidden}{:else if device.loaded && device.mode === 'all'}{device.visible.length}
+      {t.hidden}{:else if device.loaded && (device.mode === 'all' || device.query.trim())}{device
+        .shown.length}
       {t.songs}{/if}
   </p>
   {#if device.error}
@@ -92,18 +96,18 @@
 
   {#if device.loaded && device.songs.length === 0}
     <p class="muted">{t.empty}</p>
-  {:else if device.loaded && device.mode === 'all'}
-    {#if device.visible.length === 0}
+  {:else if device.loaded && (device.mode === 'all' || device.query.trim())}
+    {#if device.shown.length === 0}
       <p class="muted">{t.noResult}</p>
     {:else}
       <ul class="list" id="device-list">
-        {#each device.visible as song (song.id)}
+        {#each device.shown as song (song.id)}
           <li>{@render songRow(song)}</li>
         {/each}
       </ul>
     {/if}
   {:else if device.loaded}
-    {@const listing = device.listing}
+    {@const listing = device.browse}
     <nav class="crumbs" aria-label={t.storages} id="device-crumbs">
       <button type="button" class="crumb" onclick={() => (device.volume = null)}
         >{t.storages}</button
@@ -209,15 +213,6 @@
   }
   .folder .name {
     font-weight: 600;
-  }
-  .search {
-    min-height: var(--tap);
-    padding: 0 12px;
-    border-radius: var(--radius);
-    border: 1px solid var(--panel-2);
-    background: var(--panel);
-    color: var(--fg);
-    font: inherit;
   }
   .list {
     margin: 0;

@@ -19,6 +19,9 @@ describe('library meta helpers', () => {
     expect(isSupportedAudio({ name: 'a.bin', type: 'audio/mpeg' })).toBe(true);
     expect(isSupportedAudio({ name: 'a.FLAC', type: '' })).toBe(true);
     expect(isSupportedAudio({ name: 'a.txt', type: 'text/plain' })).toBe(false);
+    // WhatsApp audio arrives as .mp4 with a video type.
+    expect(isSupportedAudio({ name: 'WhatsApp Audio.mp4', type: 'video/mp4' })).toBe(true);
+    expect(isSupportedAudio({ name: 'rec.3GP', type: '' })).toBe(true);
   });
   it('formats durations and sizes', () => {
     expect(formatDuration(185.4)).toBe('3:05');

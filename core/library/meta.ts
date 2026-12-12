@@ -19,7 +19,28 @@ export interface SongMeta {
   credit?: SongCredit;
 }
 
-export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'];
+export const AUDIO_EXTENSIONS = [
+  'mp3',
+  'wav',
+  'm4a',
+  'm4b',
+  'aac',
+  'ogg',
+  'oga',
+  'opus',
+  'flac',
+  // Audio-only containers: WhatsApp voice/audio arrives as .mp4, phone recorders as .3gp/.amr.
+  'mp4',
+  '3gp',
+  'amr',
+  'webm',
+  'weba',
+  'mka',
+  'mp2',
+];
+
+/** `accept` of the file pickers: every audio type plus the extensions above (some are video/*). */
+export const AUDIO_ACCEPT = ['audio/*', ...AUDIO_EXTENSIONS.map((e) => '.' + e)].join(',');
 
 /** "Duet - Selalu ada.m4a" -> "Duet - Selalu ada" (extension removed, underscores to spaces). */
 export function titleFromFileName(fileName: string): string {

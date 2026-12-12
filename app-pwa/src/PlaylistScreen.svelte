@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDuration, isSupportedAudio, playlistSongs } from '@musik/core';
+  import { AUDIO_ACCEPT, formatDuration, isSupportedAudio, playlistSongs } from '@musik/core';
   import Icon from '@musik/ui/components/Icon.svelte';
   import { tick } from 'svelte';
   import { pushBack } from './back';
@@ -279,7 +279,7 @@
           <input
             type="file"
             id="playlist-import"
-            accept="audio/*,.flac,.m4a,.opus"
+            accept={AUDIO_ACCEPT}
             multiple
             disabled={importing}
             onchange={(e) => onPhoneFiles(open, e)}

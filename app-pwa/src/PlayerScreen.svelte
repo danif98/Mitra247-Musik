@@ -13,6 +13,7 @@
     formatVolumePercent,
     isSupportedAudio,
     matchesQuery,
+    AUDIO_ACCEPT,
   } from '@musik/core';
   import { onMount, tick } from 'svelte';
   import type { Player } from './player.svelte';
@@ -185,7 +186,7 @@
           <input
             type="file"
             id="open-play-empty"
-            accept="audio/*,.flac,.m4a,.opus"
+            accept={AUDIO_ACCEPT}
             multiple
             onchange={onOpenFiles}
           />

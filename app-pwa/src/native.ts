@@ -15,6 +15,8 @@ export interface NativeSong {
   durationMs: number;
   size: number;
   year: number;
+  /** Last modified, seconds since 1970 (0 when unknown, e.g. an older native build). */
+  dateModified?: number;
   mime: string;
   name: string;
   /** Storage volume id: "external_primary" = internal storage, others = SD card / USB. */

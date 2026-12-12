@@ -168,6 +168,12 @@ public class MusikNativePlugin extends Plugin {
             System.arraycopy(more, 0, all, projection.length, more.length);
             projection = all;
         }
+        // Last column: modification time (seconds), used for sorting by date.
+        String[] withDate = new String[projection.length + 1];
+        System.arraycopy(projection, 0, withDate, 0, projection.length);
+        withDate[projection.length] = MediaStore.Audio.Media.DATE_MODIFIED;
+        projection = withDate;
+        final int dateIndex = projection.length - 1;
         String selection = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.DURATION + " > 0";
         // MediaStore keeps rows of files that were deleted or moved (until the next scan): drop them.
         List<JSObject> found = new ArrayList<>();
@@ -196,6 +202,7 @@ public class MusikNativePlugin extends Plugin {
                     s.put("durationMs", c.getLong(4));
                     s.put("size", c.getLong(5));
                     s.put("year", c.getInt(6));
+                    s.put("dateModified", c.getLong(dateIndex));
                     s.put("mime", c.getString(7) == null ? "" : c.getString(7));
                     s.put("name", c.getString(8) == null ? "" : c.getString(8));
                     String[] place = placeOf(c, Build.VERSION.SDK_INT >= 29);
