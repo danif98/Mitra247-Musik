@@ -1,0 +1,2 @@
+• Library and Music on the phone: one row to search file names and sort by name, date or size (ascending/descending); search also works inside folders
+• Library now accepts audio-only .mp4 (e.g. WhatsApp audio), .3gp, .amr and more

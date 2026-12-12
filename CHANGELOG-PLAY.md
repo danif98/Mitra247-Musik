@@ -2,6 +2,11 @@
 
 Riwayat perubahan yang ditampilkan di layar Setelan, Tentang, pada edisi Google Play. Berkas ini ditulis terpisah dari `CHANGELOG.md` dan tidak memuat fitur edisi pribadi. Tiap entri memakai format `## <versi> (<tanggal>)`.
 
+## 0.7.3 (2026-12-12)
+
+- **Cari dan urut**: Library dan Musik di HP punya satu baris untuk mencari nama berkas, memilih urutan (Nama, Tanggal, Ukuran), dan tombol untuk naik/turun. Di Musik di HP pencarian juga jalan di tampilan Folder (termasuk subfolder), dan antrean putar mengikuti urutan serta hasil cari.
+- **Format audio**: Library kini menerima audio WhatsApp berekstensi `.mp4`, juga `.3gp`, `.amr`, `.webm`, `.weba`, `.mka`, `.m4b`, dan `.mp2`.
+
 ## 0.7.2 (2026-12-08)
 
 - **Playlist**: memperbaiki ganti nama playlist yang tidak tersimpan (data tidak bisa ditulis ke penyimpanan). Nama baru kini tersimpan dan tampil di daftar.

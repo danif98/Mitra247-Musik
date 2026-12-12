@@ -1,0 +1,2 @@
+• Library dan Musik di HP: satu baris untuk cari nama berkas dan urutkan menurut nama, tanggal, atau ukuran (naik/turun); pencarian juga jalan di dalam folder
+• Library kini menerima audio .mp4 (mis. audio WhatsApp), .3gp, .amr, dan lainnya
