@@ -104,3 +104,6 @@ app/src/main/res/xml/config.xml
 keystore.properties
 *.jks
 *.keystore
+
+# Folder kunci penandatangan (upload keystore). Tidak pernah masuk git.
+signing/

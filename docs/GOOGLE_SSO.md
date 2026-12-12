@@ -65,7 +65,7 @@ Mengambil SHA-1 kunci debug atau kunci upload:
 
 ```powershell
 keytool -list -v -alias androiddebugkey -keystore $env:USERPROFILE\.android\debug.keystore -storepass android
-keytool -list -v -alias upload -keystore D:\rahasia\musicplayer-upload.jks
+keytool -list -v -alias upload -keystore app-android\android\signing\musicplayer-upload.jks
 ```
 
 ## 4. Checklist

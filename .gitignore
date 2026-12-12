@@ -22,3 +22,6 @@ data/
 keystore.properties
 *.jks
 *.keystore
+
+# Upload keystore (kunci penandatangan Play), jangan pernah di-commit
+app-android/android/signing/
